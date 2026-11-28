@@ -45,7 +45,7 @@ export function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const names = [username, ...competitors.split(/[\s,]+/)].map((n) => n.trim().replace(/^@/, "")).filter((n, i) => i === 0 || n);
+      const names = [username, ...competitors.split(/[\s,;]+/)].map((n) => n.trim()).filter((n, i) => i === 0 || n);
       const results = await Promise.allSettled(names.slice(0, 5).map(loadProfile));
       const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       const failed = results.flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).message)] : []));
@@ -91,11 +91,11 @@ export function Dashboard() {
 
       <form onSubmit={run} className="mb-6 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[1fr_1fr_auto_auto]">
         <label className="text-sm">
-          <span className="mb-1 block font-medium">Perfil</span>
+          <span className="mb-1 block font-medium">Link ou @ do perfil</span>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="@seuperfil (vazio = sua conta conectada)"
+            placeholder="instagram.com/seuperfil (vazio = sua conta conectada)"
             className="h-9 w-full rounded-lg border bg-background px-3"
           />
         </label>
@@ -104,7 +104,7 @@ export function Dashboard() {
           <input
             value={competitors}
             onChange={(e) => setCompetitors(e.target.value)}
-            placeholder="@concorrente1, @referencia2"
+            placeholder="links ou @ separados por vírgula"
             className="h-9 w-full rounded-lg border bg-background px-3"
           />
         </label>

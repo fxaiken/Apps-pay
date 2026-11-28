@@ -1,14 +1,16 @@
 import type { NextRequest } from "next/server";
 import { demoProfile } from "@/lib/insta/demo";
+import { parseHandle } from "@/lib/insta/handle";
 import { fetchOtherProfile, fetchOwnProfile, fetchOwnUsername, graphConfigured, GraphError } from "@/lib/insta/graph";
 
 export async function GET(request: NextRequest) {
-  const username = (request.nextUrl.searchParams.get("username") ?? "").trim().replace(/^@/, "");
+  const parsed = parseHandle(request.nextUrl.searchParams.get("username") ?? "");
   const forceDemo = request.nextUrl.searchParams.get("demo") === "1";
 
-  if (!/^[a-zA-Z0-9._]{0,30}$/.test(username)) {
-    return Response.json({ error: "Nome de usuário inválido." }, { status: 400 });
+  if ("error" in parsed) {
+    return Response.json({ error: parsed.error }, { status: 400 });
   }
+  const { username } = parsed;
 
   if (forceDemo || !graphConfigured()) {
     return Response.json({ profile: demoProfile(username || "perfil_demo"), live: false });

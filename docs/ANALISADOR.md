@@ -26,6 +26,16 @@ Sem nenhuma chave o app funciona em **modo demonstração** (dados simulados; o 
 
 Também dá para **importar** um JSON exportado antes (analisar offline ou guardar histórico).
 
+## Publicar na internet (Vercel, grátis)
+
+1. Entre em <https://vercel.com> com sua conta do GitHub.
+2. **Add New → Project**, escolha o repositório `Apps-pay` e clique em **Deploy**. Em ~2 min você recebe um link `https://….vercel.app`.
+3. Em **Settings → Environment Variables**, crie `APP_PASSWORD` (a senha para abrir o site) e, se quiser ideias com IA, `ANTHROPIC_API_KEY`.
+4. Abra o site e clique em **Conectar Instagram**: a página `/configurar` guia você e gera `IG_USER_ID` e `IG_ACCESS_TOKEN`.
+5. Cole esses dois valores em **Environment Variables** e clique em **Deployments → Redeploy**.
+
+Pronto: cole o link de um perfil e a análise usa os números reais.
+
 ## Dados reais do Instagram
 
 O app usa somente a **API oficial (Instagram Graph API)**, sem scraping, que viola os termos do Instagram e pode bloquear sua conta.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { BarChart3, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { analyzeProfile } from "@/lib/insta/analyze";
@@ -82,11 +83,14 @@ export function Dashboard() {
           <h1 className="text-xl font-semibold">Analisador de Perfis</h1>
           <p className="text-sm text-muted-foreground">Métricas, melhores horários, downloads e ideias para crescer o alcance</p>
         </div>
-        {live !== null && (
-          <span className="ml-auto">
-            <Badge tone={live ? "good" : "warn"}>{live ? "Dados reais (Instagram API)" : "Modo demonstração"}</Badge>
-          </span>
-        )}
+        <span className="ml-auto flex items-center gap-2">
+          {live !== null && <Badge tone={live ? "good" : "warn"}>{live ? "Dados reais (Instagram API)" : "Modo demonstração"}</Badge>}
+          {live !== true && (
+            <Link href="/configurar" className="rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+              Conectar Instagram
+            </Link>
+          )}
+        </span>
       </header>
 
       <form onSubmit={run} className="mb-6 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[1fr_1fr_auto_auto]">
@@ -192,7 +196,7 @@ function EmptyState() {
         </div>
       ))}
       <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-        Digite um @ e clique em <strong>Analisar</strong>. Sem a API do Instagram configurada, o app usa dados de demonstração.
+        Digite um @ e clique em <strong>Analisar</strong>. Sem a API do Instagram configurada, o app usa dados de demonstração. Para dados reais, clique em <strong>Conectar Instagram</strong>.
       </p>
     </div>
   );

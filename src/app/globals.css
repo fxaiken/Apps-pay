@@ -73,6 +73,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  --viz-series: #257de0;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -84,6 +85,7 @@
 }
 
 .dark {
+  --viz-series: #338ced;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -128,3 +130,13 @@
     @apply font-sans;
   }
 }
+/* Markdown das ideias geradas pela IA */
+.prose-ideas h2 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+.prose-ideas h3 { font-weight: 600; margin: 1rem 0 0.25rem; }
+.prose-ideas p { margin: 0.5rem 0; }
+.prose-ideas ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+.prose-ideas ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+.prose-ideas a { color: var(--viz-series); text-decoration: underline; }
+.prose-ideas table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; display: block; overflow-x: auto; }
+.prose-ideas th, .prose-ideas td { border: 1px solid var(--border); padding: 0.35rem 0.5rem; text-align: left; }
+.prose-ideas th { background: var(--muted); font-weight: 600; }

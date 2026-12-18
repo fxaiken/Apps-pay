@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BarChart3, Search, Upload } from "lucide-react";
+import { InstallButton } from "@/components/pwa";
 import { Button } from "@/components/ui/button";
 import { analyzeProfile } from "@/lib/insta/analyze";
 import type { Profile } from "@/lib/insta/types";
@@ -83,13 +84,14 @@ export function Dashboard() {
           <h1 className="text-xl font-semibold">Analisador de Perfis</h1>
           <p className="text-sm text-muted-foreground">Métricas, melhores horários, downloads e ideias para crescer o alcance</p>
         </div>
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live !== null && <Badge tone={live ? "good" : "warn"}>{live ? "Dados reais (Instagram API)" : "Modo demonstração"}</Badge>}
           {live !== true && (
             <Link href="/configurar" className="rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-muted">
               Conectar Instagram
             </Link>
           )}
+          <InstallButton />
         </span>
       </header>
 

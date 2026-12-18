@@ -36,6 +36,16 @@ Também dá para **importar** um JSON exportado antes (analisar offline ou guard
 
 Pronto: cole o link de um perfil e a análise usa os números reais.
 
+## Instalar como app no celular
+
+O site é um app instalável (PWA): ícone na tela inicial, abre em tela cheia e mostra uma tela própria quando está sem internet.
+
+- **Android (Chrome, Samsung Internet, Edge):** abra o site e toque em **Instalar app** no topo (ou menu ⋮ → **Instalar app**).
+- **iPhone/iPad:** abra no **Safari**, toque em **Compartilhar** → **Adicionar à Tela de Início**. O botão **Instalar app** mostra esse passo a passo.
+- **Computador (Chrome/Edge):** ícone de instalar na barra de endereço.
+
+O app instalado é o mesmo site: atualizações publicadas na Vercel chegam sozinhas.
+
 ## Dados reais do Instagram
 
 O app usa somente a **API oficial (Instagram Graph API)**, sem scraping, que viola os termos do Instagram e pode bloquear sua conta.

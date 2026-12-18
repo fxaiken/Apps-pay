@@ -34,7 +34,7 @@ transforma em lista.
 |---|---|---|
 | App | Nativo iOS/Android | Web app (Next.js) mobile-first, abre no celular, sem loja |
 | Microfone | API nativa | `MediaRecorder` do navegador, sem cancelamento de eco/ruído |
-| Fingerprint | Base própria + serviço comercial | AudD (`AUDD_API_TOKEN`); sem chave, modo demonstração |
+| Fingerprint | Base própria + serviço comercial | **ACRCloud**: catálogo comercial + bucket próprio de IDs não lançados, alimentado pelo app (ou AudD; sem chave, modo demonstração) |
 | Set inteiro | Gravação em segundo plano | Amostra de 10 s a cada 45 s–3 min + Wake Lock (a aba precisa ficar aberta) |
 | Importar | YouTube/SoundCloud/Mixcloud | YouTube Data API (descrição + 300 comentários, likes = votos), API pública do Mixcloud, texto colado para SoundCloud/qualquer outro |
 | Comunidade | Servidor compartilhado | Votos, sugestões de ID e pontos **locais** (localStorage) — trocar por um banco para virar comunidade de verdade |
@@ -44,7 +44,7 @@ transforma em lista.
 
 ### Próximos passos possíveis
 1. Banco compartilhado (Supabase/Postgres) para sets, votos e pontos entre usuários.
-2. Base própria de fingerprints de IDs não lançados (ex.: ACRCloud "custom bucket") — é o que faz o original achar IDs.
+2. ~~Base própria de IDs não lançados~~ — feito com o bucket do ACRCloud. Falta moderação de quem pode enviar.
 3. Login com Spotify e criação de playlist direto do crate.
 4. Páginas públicas por DJ/set para SEO, como o `trakthat.app`.
 5. PWA instalável + notificações quando um DJ seguido tiver set novo.

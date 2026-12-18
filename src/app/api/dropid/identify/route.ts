@@ -1,3 +1,4 @@
+import { acrConfigured, acrIdentify } from "@/lib/dropid/acr";
 import { DEMO_CATALOG } from "@/lib/dropid/seed";
 import type { IdentifyResult, Track } from "@/lib/dropid/types";
 
@@ -5,8 +6,10 @@ export const maxDuration = 60;
 
 /**
  * Reconhecimento por impressão digital de áudio. O navegador grava ~10 s do
- * microfone e manda aqui; repassamos para um serviço de fingerprint (AudD).
- * Sem chave, responde em modo demonstração com faixas fictícias.
+ * microfone, converte para WAV mono e manda aqui. Ordem dos serviços:
+ *  1. ACRCloud (catálogo comercial + bucket próprio de IDs não lançados);
+ *  2. AudD (só catálogo comercial);
+ *  3. modo demonstração com faixas fictícias.
  */
 
 interface AudDResult {
@@ -33,13 +36,23 @@ export async function POST(request: Request) {
     return Response.json({ match: null, error: "Trecho grande demais (máx. 8 MB)." } satisfies IdentifyResult, { status: 413 });
   }
 
+  if (acrConfigured()) {
+    try {
+      const r = await acrIdentify(audio);
+      if (r.error) return Response.json({ match: null, provider: "acrcloud", error: r.error } satisfies IdentifyResult, { status: 502 });
+      return Response.json({ match: r.match, provider: "acrcloud", fromBucket: r.fromBucket } satisfies IdentifyResult);
+    } catch {
+      return Response.json({ match: null, provider: "acrcloud", error: "ACRCloud indisponível." } satisfies IdentifyResult, { status: 502 });
+    }
+  }
+
   const token = process.env.AUDD_API_TOKEN;
-  if (!token) return Response.json(demo(audio.size));
+  if (!token) return Response.json(demo());
 
   const body = new FormData();
   body.set("api_token", token);
   body.set("return", "spotify,apple_music");
-  body.set("file", audio, "trecho.webm");
+  body.set("file", audio, "trecho.wav");
 
   try {
     const res = await fetch("https://api.audd.io/", { method: "POST", body });
@@ -67,8 +80,8 @@ export async function POST(request: Request) {
   }
 }
 
-function demo(size: number): IdentifyResult {
-  // Determinístico pelo tamanho do trecho; ~1 em 7 não encontra nada, como na vida real.
-  const i = size % (DEMO_CATALOG.length + 1);
+function demo(): IdentifyResult {
+  // Sorteia uma faixa fictícia; ~1 em 7 não encontra nada, como na vida real.
+  const i = Math.floor(Math.random() * (DEMO_CATALOG.length + 1));
   return { match: i === DEMO_CATALOG.length ? null : DEMO_CATALOG[i], demo: true, provider: "demo" };
 }

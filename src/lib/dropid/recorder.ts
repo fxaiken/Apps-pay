@@ -1,6 +1,7 @@
 "use client";
 
 import type { IdentifyResult } from "./types";
+import { toWavChunks } from "./wav";
 
 /** Grava `ms` milissegundos de um stream de microfone e devolve o áudio. */
 export function captureClip(stream: MediaStream, ms: number): Promise<Blob> {
@@ -29,8 +30,16 @@ export function closeMic(stream: MediaStream | null) {
 }
 
 export async function identify(blob: Blob): Promise<IdentifyResult> {
+  // WAV mono 16 kHz: formato que todo serviço de fingerprint aceita (o webm do
+  // Chrome e o mp4 do Safari, nem sempre). Se a conversão falhar, manda o original.
+  let sample = blob;
+  try {
+    sample = (await toWavChunks(blob, 16000))[0] ?? blob;
+  } catch {
+    // navegador sem decodificador para este formato
+  }
   const form = new FormData();
-  form.set("audio", blob, "trecho");
+  form.set("audio", sample, sample === blob ? "trecho" : "trecho.wav");
   const res = await fetch("/api/dropid/identify", { method: "POST", body: form });
   const data = (await res.json()) as IdentifyResult;
   if (!res.ok && !data.error) data.error = `Erro ${res.status}`;

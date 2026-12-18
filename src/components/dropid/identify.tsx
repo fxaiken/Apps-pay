@@ -8,11 +8,12 @@ import { captureClip, closeMic, identify, keepAwake, openMic } from "@/lib/dropi
 import { POINTS, type DropIdStore } from "@/lib/dropid/store";
 import type { DjSet, Track } from "@/lib/dropid/types";
 import { cn } from "@/lib/utils";
+import { IdBase } from "./id-base";
 import { Btn, CrateButton, Field, Panel, Pill, TrackLinks, TrackName } from "./shared";
 
 const CLIP_MS = 10_000;
 
-type Quick = { state: "idle" } | { state: "listening" } | { state: "done"; track: Track | null; demo?: boolean } | { state: "error"; message: string };
+type Quick = { state: "idle" } | { state: "listening" } | { state: "done"; track: Track | null; demo?: boolean; fromBucket?: boolean } | { state: "error"; message: string };
 
 export function IdentifyTab({ store, onOpenSet }: { store: DropIdStore; onOpenSet: (id: string) => void }) {
   const [quick, setQuick] = useState<Quick>({ state: "idle" });
@@ -38,7 +39,7 @@ export function IdentifyTab({ store, onOpenSet }: { store: DropIdStore; onOpenSe
       closeMic(stream);
       const r = await identify(blob);
       if (r.error) setQuick({ state: "error", message: r.error });
-      else setQuick({ state: "done", track: r.match, demo: r.demo });
+      else setQuick({ state: "done", track: r.match, demo: r.demo, fromBucket: r.fromBucket });
     } catch (e) {
       closeMic(stream);
       setQuick({ state: "error", message: e instanceof Error ? e.message : "Não consegui usar o microfone." });
@@ -150,6 +151,7 @@ export function IdentifyTab({ store, onOpenSet }: { store: DropIdStore; onOpenSe
                   <TrackName track={quick.track} className="flex-1" />
                   <CrateButton saved={saved.has(trackKey(quick.track))} onClick={() => store.toggleCrate(quick.track!)} />
                 </div>
+                {quick.fromBucket && <Pill tone="warn">ID não lançado · da sua base</Pill>}
                 <TrackLinks track={quick.track} />
               </div>
             ) : (
@@ -157,7 +159,7 @@ export function IdentifyTab({ store, onOpenSet }: { store: DropIdStore; onOpenSe
                 Não reconhecido. Pode ser um <b>ID não lançado</b> — grave o set inteiro ou pergunte à comunidade na aba Sets.
               </p>
             )}
-            {quick.demo && <p className="mt-2 text-xs text-amber-300/80">Modo demonstração: faixa fictícia. Configure AUDD_API_TOKEN para reconhecer de verdade.</p>}
+            {quick.demo && <p className="mt-2 text-xs text-amber-300/80">Modo demonstração: faixa fictícia. Configure o ACRCloud (ou AUDD_API_TOKEN) para reconhecer de verdade.</p>}
           </div>
         )}
         {quick.state === "error" && <p className="text-sm text-red-300">{quick.message}</p>}
@@ -218,6 +220,8 @@ export function IdentifyTab({ store, onOpenSet }: { store: DropIdStore; onOpenSe
         )}
         {!recording && status && <p className="text-sm text-red-300">{status}</p>}
       </Panel>
+
+      <IdBase />
     </div>
   );
 }

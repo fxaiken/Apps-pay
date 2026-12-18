@@ -61,5 +61,7 @@ export interface IdentifyResult {
   match: Track | null;
   demo?: boolean;
   provider?: string;
+  /** Reconhecido no bucket próprio de IDs não lançados. */
+  fromBucket?: boolean;
   error?: string;
 }

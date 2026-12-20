@@ -89,6 +89,18 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl privacy "$UDID" grant location-always app.sumico.gps || true
           xcrun simctl location "$UDID" set 38.7223,-9.1393 || true
+          # recebe o resultado do diagnóstico que a app de teste envia (o simulador partilha a rede do Mac)
+          cat > /tmp/diag-server.py <<'PY'
+          import http.server, sys
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                  open(sys.argv[1], "wb").write(body)
+                  self.send_response(204); self.end_headers()
+              def log_message(self, *a): pass
+          http.server.HTTPServer(("127.0.0.1", 8765), H).serve_forever()
+          PY
+          python3 /tmp/diag-server.py "$PWD/ios-out/diagnostico.json" &
           xcrun simctl launch --terminate-running-process --stdout="$PWD/ios-out/saida-app.txt" --stderr="$PWD/ios-out/erros-app.txt" "$UDID" app.sumico.gps
           sleep 5
           xcrun simctl io "$UDID" screenshot ios-out/01-menu-iphone.png
@@ -96,8 +108,8 @@ jobs:
           xcrun simctl io "$UDID" screenshot ios-out/02-diagnostico-iphone.png
           if xcrun simctl spawn "$UDID" launchctl list | grep -q "app.sumico.gps"; then echo "OK a app continua aberta (sem crash)" | tee -a ios-out/relatorio.txt; else echo "FALHA a app fechou (crash?)" | tee -a ios-out/relatorio.txt; fi
           cat ios-out/saida-app.txt ios-out/erros-app.txt > ios-out/registo-app.txt 2>/dev/null || true
-          DIAG=$(grep -o 'SUMICO-DIAG {.*}' ios-out/registo-app.txt | tail -1 || true)
-          echo "${DIAG:-FALHA sem linha SUMICO-DIAG no registo}" | tee -a ios-out/relatorio.txt
+          DIAG=$(cat ios-out/diagnostico.json 2>/dev/null || grep -o 'SUMICO-DIAG {.*}' ios-out/registo-app.txt | tail -1 || true)
+          echo "diagnóstico: ${DIAG:-FALHA a app não enviou o resultado do diagnóstico}" | tee -a ios-out/relatorio.txt
           grep -E "ERROR|error|Error" ios-out/registo-app.txt | grep -v SUMICO-DIAG | tail -20 >> ios-out/relatorio.txt || true
           echo "$DIAG" | grep -q '"roundTripMs":[0-9]' && echo "OK o iPhone joga online (ida e volta pela internet)" | tee -a ios-out/relatorio.txt
           ! grep -q "^FALHA" ios-out/relatorio.txt && echo "$DIAG" | grep -q '"roundTripMs":[0-9]'

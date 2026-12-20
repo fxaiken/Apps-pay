@@ -11,6 +11,9 @@ export function Diagnostic({ onExit }: { onExit: () => void }) {
     diagnose().then((r) => {
       // aparece no registo do sistema (usado pelo teste automático no simulador de iPhone)
       console.log(`SUMICO-DIAG ${JSON.stringify(r)}`);
+      // compilação de teste (simulador no GitHub): entrega o resultado ao teste, no próprio Mac
+      if (import.meta.env.VITE_AUTODIAG === "1")
+        fetch("http://127.0.0.1:8765/diag", { method: "POST", body: JSON.stringify(r) }).catch(() => {});
       if (alive) setRes(r);
     });
     return () => {

@@ -35,6 +35,11 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Durante uma partida, o Sumiço continua a usar a localização com o ecrã desligado, para o jogo saber onde estás. Só enquanto estiveres numa sala.</string>
 	<key>NSLocationAlwaysUsageDescription</key>

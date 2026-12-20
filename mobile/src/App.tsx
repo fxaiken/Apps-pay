@@ -14,20 +14,14 @@ import {
   type GpsSyncResponse,
 } from "@shared/protocol";
 import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveName, saveSession, setServer } from "./api";
+import { CityGame } from "./city-game";
 import { GameMap } from "./game-map";
-import { openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
+import { alertUser, openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
+import { Choice, fmt, Logo, meters } from "./logo";
+import { SoloGame } from "./solo-game";
 
-const fmt = (sec: number) => {
-  const s = Math.max(0, Math.ceil(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
-};
-
-const meters = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} km` : `${m} m`);
-
-export function App() {
+/** Modo online: partidas com amigos na rua, por código de sala, através do servidor. */
+export function OnlineGame({ onExit }: { onExit: () => void }) {
   const [session, setSession] = useState<GpsSession | null>(savedSession);
   const [room, setRoom] = useState<GpsSyncResponse | null>(null);
   const [fix, setFix] = useState<GpsFix | null>(null);
@@ -88,20 +82,22 @@ export function App() {
       // eventos: radar, perigo, fim
       if (res.phase === "jogo" && res.ping > lastPing.current && lastPing.current > 0) {
         if (res.me.role === "fugitivo" && res.me.status === "vivo") {
-          show(res.me.disguisedPing === res.ping ? "🎭 O disfarce escondeu-te deste radar" : "📡 Radar! Os caçadores viram a tua zona");
+          const text = res.me.disguisedPing === res.ping ? "🎭 O disfarce escondeu-te deste radar" : "📡 Radar! Os caçadores viram a tua zona";
+          show(text);
+          alertUser("Radar", text, [200, 100, 200]);
         } else if (res.me.role === "cacador") {
           show("📡 Radar! Vê no mapa onde andam os fugitivos");
-        }
-        vibrate([200, 100, 200]);
+          alertUser("Radar", "Vê no mapa onde andam os fugitivos", [200, 100, 200]);
+        } else vibrate([200, 100, 200]);
       }
       if (res.phase === "jogo") lastPing.current = res.ping || 0.5;
       if (res.danger !== null && Date.now() - lastDanger.current > 10_000) {
         lastDanger.current = Date.now();
-        vibrate([400, 150, 400, 150, 400]);
+        alertUser("⚠ Caçador por perto!", `Está a cerca de ${res.danger} m de ti.`, [400, 150, 400, 150, 400]);
       }
-      if (lastPhase.current === "jogo" && res.phase === "fim") vibrate(800);
+      if (lastPhase.current === "jogo" && res.phase === "fim") alertUser("Fim da partida", "Abre o Sumiço para ver o resultado.", 800);
       if (lastPhase.current !== "jogo" && res.phase === "jogo") {
-        vibrate(300);
+        alertUser("A partida começou!", res.me.role === "cacador" ? "Espera o fim do tempo para esconder e vai à caça." : "Esconde-te depressa!", 300);
         lastPing.current = res.ping || 0.5;
       }
       lastPhase.current = res.phase;
@@ -272,6 +268,9 @@ export function App() {
   if (!session) {
     return (
       <div className="screen">
+        <button type="button" className="link back" onClick={onExit}>
+          ← Menu
+        </button>
         <div className="hero">
           <Logo />
           <h1>Sumiço</h1>
@@ -549,49 +548,47 @@ export function App() {
   );
 }
 
-function Choice({
-  label,
-  value,
-  options,
-  format,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  options: number[];
-  format: (v: number) => string;
-  onChange: (v: number) => void;
-}) {
+type Mode = "menu" | "online" | "solo" | "cidade";
+
+export function App() {
+  const [mode, setMode] = useState<Mode>(() => (savedSession() ? "online" : "menu"));
+  const toMenu = () => setMode("menu");
+  if (mode === "online") return <OnlineGame onExit={toMenu} />;
+  if (mode === "solo") return <SoloGame onExit={toMenu} />;
+  if (mode === "cidade") return <CityGame onExit={toMenu} />;
   return (
-    <div className="choice">
-      <div className="label">{label}</div>
-      <div className="chips">
-        {options.map((o) => (
-          <button key={o} type="button" className={o === value ? "active" : ""} onClick={() => onChange(o)}>
-            {format(o)}
-          </button>
-        ))}
+    <div className="screen">
+      <div className="hero">
+        <Logo />
+        <h1>Sumiço</h1>
+        <p className="muted">Esconde-esconde a sério, na rua, com GPS.</p>
+      </div>
+      <div className="modes">
+        <button type="button" className="mode" onClick={() => setMode("online")}>
+          <span className="icon">👥</span>
+          <span>
+            <b>Jogar com amigos</b>
+            <span className="muted tiny">Cria uma sala, partilha o código e joguem na rua: fugitivos contra caçadores.</span>
+            <span className="tag">Online · GPS</span>
+          </span>
+        </button>
+        <button type="button" className="mode" onClick={() => setMode("solo")}>
+          <span className="icon">🛸</span>
+          <span>
+            <b>Treino com drones</b>
+            <span className="muted tiny">Sozinho na rua, foge de drones caçadores virtuais à tua volta.</span>
+            <span className="tag off">Offline · GPS</span>
+          </span>
+        </button>
+        <button type="button" className="mode" onClick={() => setMode("cidade")}>
+          <span className="icon">🏙️</span>
+          <span>
+            <b>Jogo rápido na cidade</b>
+            <span className="muted tiny">Foge dos caçadores numa cidade desenhada no ecrã. Joga em qualquer sítio.</span>
+            <span className="tag off">Offline · sem GPS</span>
+          </span>
+        </button>
       </div>
     </div>
-  );
-}
-
-function Logo() {
-  return (
-    <svg width="88" height="88" viewBox="0 0 96 96" aria-hidden="true">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7c4dff" />
-          <stop offset="1" stopColor="#3d5afe" />
-        </linearGradient>
-      </defs>
-      <rect width="96" height="96" rx="24" fill="url(#lg)" />
-      <circle cx="48" cy="48" r="30" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="3" />
-      <circle cx="48" cy="48" r="18" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="3" />
-      <path d="M48 48 L48 18 A30 30 0 0 1 74 33 Z" fill="#fff" fillOpacity=".35" />
-      <path d="M36 62c0-10 5-18 12-18s12 8 12 18" fill="#fff" />
-      <circle cx="48" cy="37" r="7" fill="#fff" />
-      <rect x="38" y="35" width="20" height="5" rx="2.5" fill="#1a1a2e" />
-    </svg>
   );
 }

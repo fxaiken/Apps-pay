@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone de notificação (silhueta branca com radar), exigido pelo Android para a barra de estado -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M48,48 L48,18 A30,30 0 0,1 74,33 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,78 C30,60 38,48 48,48 C58,48 66,60 66,78 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M48,26 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+</vector>

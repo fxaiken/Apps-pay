@@ -59,6 +59,14 @@ Versão para jogar na rua com GPS verdadeiro: `mobile/` (React + Vite + Leaflet 
   `sumico-android`.
 - A API do GPS fica fora da senha opcional (`APP_PASSWORD`) porque é chamada pela app.
 
+## Modos offline (app móvel)
+- **Treino com drones** (`mobile/src/solo.ts`): simulação local de 1–4 drones em metros reais à volta do
+  jogador (patrulha → investiga a última posição do radar → persegue 15 s ao ver-te a 30 m → recarrega 20 s).
+  Afinámos as velocidades com simulações: quem fica parado é apanhado; quem foge com cabeça escapa em campo
+  aberto. Nas ruas, com esquinas e prédios, os drones (que voam em linha recta) ficam mais perigosos.
+- **Jogo rápido na cidade**: o mesmo motor de canvas da versão web, embebido na app.
+- **Mapa sem rede**: grelha + escala + aviso quando os mosaicos não carregam.
+
 ## Próximos passos possíveis
 Modo com GPS real do telemóvel (`navigator.geolocation.watchPosition`) sobre um mapa real, e WebSockets
 em vez de polling se o número de jogadores crescer.

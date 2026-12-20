@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { GpsFix, LatLng, Role, SeenPlayer } from "@shared/protocol";
@@ -11,7 +11,7 @@ interface Props {
   zoneRadius: number | null;
   me: GpsFix | null;
   myRole: Role;
-  seen: SeenPlayer[];
+  seen: (SeenPlayer & { label?: string })[];
   /** Muda quando o utilizador pede para recentrar. */
   recenter: number;
 }
@@ -31,6 +31,7 @@ export function GameMap({ center, zoneRadius, me, myRole, seen, recenter }: Prop
   const meLayer = useRef<{ dot: L.CircleMarker; acc: L.Circle } | null>(null);
   const following = useRef(true);
   const fitted = useRef(false);
+  const [noTiles, setNoTiles] = useState(false);
 
   // criar o mapa uma vez
   useEffect(() => {
@@ -39,11 +40,44 @@ export function GameMap({ center, zoneRadius, me, myRole, seen, recenter }: Prop
       center ? [center.lat, center.lng] : [38.7223, -9.1393],
       16,
     );
+    // grelha por baixo do mapa: sem internet continua a dar noção de distância
+    const Grid = L.GridLayer.extend({
+      createTile() {
+        const c = document.createElement("canvas");
+        c.width = c.height = 256;
+        const g = c.getContext("2d");
+        if (g) {
+          g.strokeStyle = "rgba(255,255,255,0.07)";
+          g.lineWidth = 1;
+          for (let i = 0; i <= 256; i += 64) {
+            g.beginPath();
+            g.moveTo(i, 0);
+            g.lineTo(i, 256);
+            g.moveTo(0, i);
+            g.lineTo(256, i);
+            g.stroke();
+          }
+        }
+        return c;
+      },
+    }) as new (o: L.GridLayerOptions) => L.GridLayer;
+    const grid = new Grid({ zIndex: 0, maxZoom: 20 });
+    grid.addTo(m);
+    let errors = 0;
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
       maxZoom: 20,
       subdomains: "abcd",
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-    }).addTo(m);
+    })
+      .on("tileerror", () => {
+        if (++errors >= 4) setNoTiles(true);
+      })
+      .on("tileload", () => {
+        errors = 0;
+        setNoTiles(false);
+      })
+      .addTo(m);
+    L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(m);
     m.on("dragstart", () => (following.current = false));
     layers.current = L.layerGroup().addTo(m);
     map.current = m;
@@ -130,7 +164,7 @@ export function GameMap({ center, zoneRadius, me, myRole, seen, recenter }: Prop
           interactive: false,
         }).addTo(g);
       }
-      const label = `${escapeHtml(p.name)}${radar ? ` · radar ${ago(p.at)}` : p.outside ? " · fora da zona!" : ""}`;
+      const label = escapeHtml(p.label ?? `${p.name}${radar ? ` · radar ${ago(p.at)}` : p.outside ? " · fora da zona!" : ""}`);
       L.marker([p.lat, p.lng], {
         icon: L.divIcon({
           className: "",
@@ -142,5 +176,10 @@ export function GameMap({ center, zoneRadius, me, myRole, seen, recenter }: Prop
     }
   }, [seen]);
 
-  return <div ref={el} className="map" />;
+  return (
+    <>
+      <div ref={el} className="map" />
+      {noTiles && <div className="map-offline">Sem internet: mapa das ruas indisponível. A grelha, a escala e as posições continuam certas.</div>}
+    </>
+  );
 }

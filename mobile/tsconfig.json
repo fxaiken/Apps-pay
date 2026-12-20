@@ -10,7 +10,10 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "types": ["vite/client"],
-    "paths": { "@shared/protocol": ["../src/lib/sumico-gps/protocol.ts"] }
+    "paths": {
+      "@shared/protocol": ["../src/lib/sumico-gps/protocol.ts"],
+      "@game/*": ["../src/components/sumico/*"]
+    }
   },
-  "include": ["src", "../src/lib/sumico-gps/protocol.ts"]
+  "include": ["src", "../src/lib/sumico-gps/protocol.ts", "../src/components/sumico/engine.ts", "../src/components/sumico/render.ts"]
 }

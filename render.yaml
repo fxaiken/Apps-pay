@@ -1,0 +1,10 @@
+# Deploy num clique no Render (plano gratuito): servidor do Sumiço (web + API do GPS).
+# As salas ficam em memória (uma só instância). Para guardar salas entre reinícios,
+# define UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN no painel do Render.
+services:
+  - type: web
+    name: sumico
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /sumico

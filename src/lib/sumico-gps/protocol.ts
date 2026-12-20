@@ -142,9 +142,9 @@ export function gpsPingIndex(elapsedSec: number, s: GpsSettings) {
 export const gpsPingTime = (idx: number, s: GpsSettings) => s.hideTime * 60 + (idx - 1) * s.pingEvery * 60;
 
 /** Raio da zona (metros): encolhe da espera até 80% da duração. */
-export function gpsZoneRadius(elapsedSec: number, s: GpsSettings) {
+export function gpsZoneRadius(elapsedSec: number, s: GpsSettings, minFactor: number = GPS.zoneMinFactor) {
   const start = s.hideTime * 60;
   const end = s.duration * 60 * 0.8;
   const f = Math.min(1, Math.max(0, (elapsedSec - start) / Math.max(1, end - start)));
-  return s.radius * (1 - (1 - GPS.zoneMinFactor) * f);
+  return s.radius * (1 - (1 - minFactor) * f);
 }

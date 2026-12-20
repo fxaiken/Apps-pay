@@ -6,4 +6,5 @@
     <string name="custom_url_scheme">app.sumico.gps</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Partida em curso</string>
     <string name="capacitor_background_geolocation_notification_color">#7C4DFF</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_sumico</string>
 </resources>

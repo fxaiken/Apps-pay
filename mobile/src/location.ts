@@ -68,3 +68,17 @@ export function vibrate(pattern: number | number[]) {
     // sem vibração
   }
 }
+
+let notifId = 1;
+
+/**
+ * Alerta: vibra sempre; se a app estiver em segundo plano (ecrã desligado ou noutra app),
+ * mostra também uma notificação do sistema. Funciona sem internet.
+ */
+export function alertUser(title: string, body: string, pattern: number | number[] = [300, 120, 300]) {
+  vibrate(pattern);
+  if (!Capacitor.isNativePlatform() || document.visibilityState === "visible") return;
+  LocalNotifications.schedule({
+    notifications: [{ id: notifId++, title, body, smallIcon: "ic_stat_sumico", iconColor: "#7C4DFF" }],
+  }).catch(() => {});
+}

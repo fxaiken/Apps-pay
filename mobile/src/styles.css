@@ -129,3 +129,41 @@ p { line-height: 1.45; }
   position: absolute; left: 0; top: -34px; transform: translateX(-50%); white-space: nowrap; font-size: 12px;
   padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); color: #fff;
 }
+
+.map-offline {
+  position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 96px); z-index: 450;
+  padding: 8px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); color: #ffca28; font-size: 12px; text-align: center; pointer-events: none;
+}
+.leaflet-control-scale { margin-bottom: calc(env(safe-area-inset-bottom) + 130px) !important; }
+.leaflet-control-scale-line { background: rgba(0, 0, 0, 0.6); color: #fff; border-color: rgba(255, 255, 255, 0.7); }
+
+/* estatísticas do fim de partida */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 16px; }
+.stats > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); text-align: left; }
+.stats b { font-size: 20px; }
+
+/* jogo da cidade (canvas) */
+canvas.map { display: block; position: absolute; inset: 0; }
+.bar { height: 8px; margin-top: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.bar > div { height: 100%; transition: width 0.1s linear; }
+.fab-inline {
+  flex: none; min-width: 56px; height: 56px; padding: 0 12px; border: 0; border-radius: 18px;
+  background: var(--purple); color: #fff; font-size: 16px; font-weight: 700;
+}
+.fab-inline.dark { background: rgba(0, 0, 0, 0.65); }
+.fab-inline:disabled { opacity: 0.4; }
+.hud-bottom.row { display: flex; gap: 8px; align-items: stretch; }
+
+/* menu inicial */
+.modes { display: flex; flex-direction: column; gap: 10px; }
+.mode {
+  display: flex; gap: 14px; align-items: center; width: 100%; padding: 14px 16px; text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: rgba(255, 255, 255, 0.05); color: inherit;
+}
+.mode:active { background: rgba(168, 199, 250, 0.12); }
+.mode .icon { font-size: 28px; width: 40px; text-align: center; }
+.mode b { display: block; font-size: 16px; }
+.mode .tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(168, 199, 250, 0.15); color: var(--primary); }
+.mode .tag.off { background: rgba(124, 77, 255, 0.2); color: #cbb8ff; }
+.hud-bottom.row { flex-direction: row; }
+.hud-bottom.row .card { display: flex; flex-direction: column; justify-content: center; }

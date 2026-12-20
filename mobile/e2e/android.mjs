@@ -67,6 +67,26 @@ const check = (cond, msg) => {
   if (!cond) throw new Error(msg);
   say(`OK ${msg}`);
 };
+// O Android pode fechar a app (no emulador acontece quando os Google Play Services reiniciam).
+// Nesse caso reabre-se a app: a sala tem de retomar sozinha (sessão guardada).
+let reopened = 0;
+const hookPage = (p) => {
+  p.on("dialog", (d) => d.accept());
+  p.on("pageerror", (e) => say(`ERRO JS no telemóvel: ${e.message}`));
+};
+const ensure = async () => {
+  if (page && !page.isClosed()) return;
+  reopened++;
+  say("a app foi fechada pelo Android: a reabrir");
+  await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+  const wv = await device.webView({ pkg: PKG }, { timeout: 60_000 });
+  page = await wv.page();
+  hookPage(page);
+  await page.waitForSelector(".hud-top, .overlay .sheet", { timeout: 40_000 });
+  await page.click(".reveal", { timeout: 2000 }).catch(() => {});
+  say(`OK a partida retomou depois de reabrir: ${await hud(page)}`);
+};
+
 const hud = async (p) => ((await p.locator(".hud-top").innerText().catch(() => "?")) || "").replace(/\n/g, " | ");
 
 try {
@@ -89,8 +109,7 @@ try {
   await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 60_000 });
   page = await webview.page();
-  page.on("dialog", (d) => d.accept());
-  page.on("pageerror", (e) => say(`ERRO JS no telemóvel: ${e.message}`));
+  hookPage(page);
   await page.waitForSelector(".modes", { timeout: 30_000 });
   await sleep(1500);
   await shot("01-menu");
@@ -159,9 +178,22 @@ try {
   await device.shell("input keyevent 224"); // acordar
   await device.shell("wm dismiss-keyguard").catch(() => {});
   await sleep(2000);
+  await ensure();
+
+  // ---- o Android mata a app do anfitrião: ao reabrir, a sala tem de retomar
+  await device.shell(`am force-stop ${PKG}`);
+  say("app do anfitrião fechada à força");
+  await sleep(4000);
+  await ensure();
+  await sleep(8000);
+  const afterKill = await hud(other);
+  say(`browser depois de o anfitrião reabrir: ${afterKill}`);
+  check(!afterKill.includes("Sem ligação"), "a sala retomou depois de a app do anfitrião ser fechada");
 
   // ---- radar
-  await sleep(25_000);
+  await sleep(12_000);
+  await ensure();
+  await sleep(3000);
   await shot("04-radar");
   const pinsPhone = await page.locator(".pin").allInnerTexts();
   const pinsOther = await other.locator(".pin").allInnerTexts();
@@ -174,11 +206,14 @@ try {
   // ---- juntar os dois e apanhar
   setGps(38.72231, -9.13931);
   await ctx.setGeolocation({ latitude: 38.72232, longitude: -9.13932, accuracy: 5 });
+  await ensure();
   const hunterPage = phoneIsHunter ? page : other;
   await hunterPage.waitForSelector('button.btn.danger:has-text("Apanhar")', { timeout: 40_000 });
   check(true, "o caçador vê o botão Apanhar");
   await shot("05-apanhar");
   await hunterPage.click('button.btn.danger:has-text("Apanhar")');
+  await other.waitForSelector(".overlay .sheet", { timeout: 20_000 });
+  await ensure();
   await page.waitForSelector(".overlay .sheet", { timeout: 20_000 });
   await other.waitForSelector(".overlay .sheet", { timeout: 20_000 });
   await sleep(1500);

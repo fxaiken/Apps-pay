@@ -132,7 +132,7 @@ jobs:
           mkdir -p Payload
           cp -R build/App.xcarchive/Products/Applications/App.app Payload/
           zip -qry Sumico-iPhone-sem-assinatura.ipa Payload
-          ls -la Sumico-iPhone-sem-assinatura.ipa
+          echo "::notice title=.ipa sem assinatura::$(du -h Sumico-iPhone-sem-assinatura.ipa | cut -f1) — versão 1.0.${{ github.run_number }}"
 
       - name: Sign and upload to TestFlight / App Store
         if: env.HAS_APPLE == 'true'
@@ -189,6 +189,18 @@ jobs:
           else
             gh release edit sumico-ios --notes "$NOTES"
           fi
-          FILES=$(ls Sumico-iPhone-sem-assinatura.ipa ios-out/* 2>/dev/null || true)
-          [ -n "$FILES" ] && gh release upload sumico-ios $FILES --clobber
+          # um ficheiro de cada vez, com novas tentativas (envios em paralelo falham às vezes)
+          for f in $(gh release view sumico-ios --json assets --jq '.assets[].name'); do
+            [ "$f" = "Sumico-iPhone-sem-assinatura.ipa" ] && [ ! -f "$f" ] && continue  # mantém a última .ipa boa
+            gh release delete-asset sumico-ios "$f" -y || true
+          done
+          for f in Sumico-iPhone-sem-assinatura.ipa ios-out/*; do
+            [ -f "$f" ] || continue
+            ok=""
+            for t in 1 2 3; do
+              if gh release upload sumico-ios "$f" --clobber; then ok=1; break; fi
+              sleep 5
+            done
+            [ -n "$ok" ] || echo "::warning title=Envio falhou::$f"
+          done
           test "${{ steps.sim.outcome }}" = "success"

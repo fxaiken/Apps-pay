@@ -40,33 +40,37 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app
+      - name: Build APK
         # Endereço do servidor do jogo: Settings → Secrets and variables → Actions → Variables → SUMICO_SERVER_URL
         env:
           VITE_SERVER_URL: ${{ vars.SUMICO_SERVER_URL }}
-        run: npm run build
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Install Android platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
-
-      - name: Build APK
-        working-directory: mobile/android
-        env:
           VERSION_CODE: ${{ github.run_number }}
         run: |
+          # Cada etapa guarda o registo; se falhar, as últimas linhas vão para uma anotação do GitHub.
+          stage() {
+            local name="$1"; shift
+            echo "::group::$name"
+            if ! "$@" > "/tmp/$name.log" 2>&1; then
+              cat "/tmp/$name.log"
+              echo "::endgroup::"
+              msg=$(tail -n 60 "/tmp/$name.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::error title=Falhou: $name::$msg"
+              exit 1
+            fi
+            cat "/tmp/$name.log"
+            echo "::endgroup::"
+          }
+          stage npm-ci npm ci
+          stage web-build npm run build
+          stage cap-sync npx cap sync android
+          cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          stage gradle ./gradlew assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/sumico.apk"
 
       - name: Upload artifact

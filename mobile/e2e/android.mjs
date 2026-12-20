@@ -219,6 +219,17 @@ try {
   await sleep(1500);
   await shot("06-fim");
   check((await other.locator(".overlay").innerText()).includes("caçadores ganharam"), "fim de partida nos dois: os caçadores ganharam");
+
+  // ---- link sumico://diagnostico: abre a app e testa a ligação (cifra + brokers + ida e volta)
+  await page.click('button:has-text("Sair")').catch(() => {});
+  await sleep(1500);
+  await device.shell(`am start -a android.intent.action.VIEW -d sumico://diagnostico ${PKG}`);
+  await ensure();
+  await page.waitForSelector("#diag-estado[data-ok]", { timeout: 40_000 });
+  const diag = (await page.locator("#diag-estado").innerText()).replace(/\n/g, " | ");
+  await shot("07-diagnostico");
+  say(`diagnóstico: ${diag}`);
+  check((await page.locator("#diag-estado").getAttribute("data-ok")) === "sim", "o link sumico://diagnostico abriu e a ligação está pronta");
 } catch (e) {
   failed = e;
   say(`FALHOU: ${e.message.split("\n")[0]}`);

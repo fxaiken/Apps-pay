@@ -267,3 +267,5 @@ canvas.map { display: block; position: absolute; inset: 0; }
 .code-row { justify-content: space-between; }
 .code-row .btn { flex-shrink: 0; }
 .sheet .row .btn { font-size: 15px; padding: 0 12px; white-space: nowrap; }
+.diag-link { display: block; margin: 14px auto 0; }
+.stats.diag b { font-size: 17px; }

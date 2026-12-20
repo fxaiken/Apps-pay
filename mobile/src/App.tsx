@@ -15,6 +15,7 @@ import {
 import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveName, saveSession, setServer, type Session } from "./api";
 import { cleanCode, CODE_LENGTH } from "./net";
 import { CityGame } from "./city-game";
+import { Diagnostic } from "./diagnostic";
 import { GameMap } from "./game-map";
 import { alertUser, openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
 import { Avatar, Hider, Hunter, RadarSweep } from "./characters";
@@ -22,7 +23,7 @@ import { Choice, Confetti, fmt, Logo, meters } from "./logo";
 import { SoloGame } from "./solo-game";
 
 /** Modo online: partidas com amigos na rua, por código de sala, através do servidor. */
-export function OnlineGame({ onExit }: { onExit: () => void }) {
+export function OnlineGame({ onExit, onDiagnose, initialCode = "" }: { onExit: () => void; onDiagnose: () => void; initialCode?: string }) {
   const [session, setSession] = useState<Session | null>(savedSession);
   const [room, setRoom] = useState<GpsSyncResponse | null>(null);
   const [fix, setFix] = useState<GpsFix | null>(null);
@@ -30,7 +31,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(savedName);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode);
   const [settings, setSettings] = useState<GpsSettings>(DEFAULT_GPS_SETTINGS);
   const [clock, setClock] = useState(() => Date.now());
   const [toast, setToast] = useState<{ text: string; until: number } | null>(null);
@@ -245,7 +246,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
 
   const share = async () => {
     if (!session) return;
-    const text = `Joga Sumiço comigo! Abre a app, carrega em "Jogar com amigos" e entra com o código: ${session.code}`;
+    const text = `Joga Sumiço comigo! Código da sala: ${session.code}\nCom a app instalada, abre: sumico://sala/${session.code}`;
     try {
       await Share.share({ title: "Sumiço", text, dialogTitle: "Convidar amigos" });
     } catch {
@@ -311,6 +312,9 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
           </button>
         </div>
         {error && <p className="error">{error}</p>}
+        <button type="button" className="link diag-link" onClick={onDiagnose}>
+          📶 Testar ligação
+        </button>
 
         <div className="howto">
           <h2>Como se joga</h2>
@@ -575,12 +579,42 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
   );
 }
 
-type Mode = "menu" | "online" | "solo" | "cidade";
+type Mode = "menu" | "online" | "solo" | "cidade" | "diagnostico";
+
+/** sumico://sala/ABC123 (convite) ou sumico://diagnostico */
+function parseLink(url: string): { mode: Mode; code?: string } | null {
+  const m = /^sumico:\/\/([^/?#]+)(?:\/([^/?#]+))?/i.exec(url);
+  if (!m) return null;
+  if (m[1].toLowerCase() === "diagnostico") return { mode: "diagnostico" };
+  if (m[1].toLowerCase() === "sala" && m[2]) return { mode: "online", code: cleanCode(m[2]) };
+  return null;
+}
 
 export function App() {
   const [mode, setMode] = useState<Mode>(() => (savedSession() ? "online" : "menu"));
+  const [invite, setInvite] = useState("");
   const toMenu = () => setMode("menu");
-  if (mode === "online") return <OnlineGame onExit={toMenu} />;
+
+  // links: convites e diagnóstico (abrem a app no sítio certo)
+  useEffect(() => {
+    const go = (url: string | undefined) => {
+      const l = url ? parseLink(url) : null;
+      if (!l) return;
+      if (l.mode === "online" && savedSession()) return; // já está numa sala
+      setInvite(l.code ?? "");
+      setMode(l.mode);
+    };
+    CapApp.getLaunchUrl()
+      .then((r) => go(r?.url))
+      .catch(() => {});
+    const h = CapApp.addListener("appUrlOpen", (e) => go(e.url));
+    return () => {
+      h.then((x) => x.remove()).catch(() => {});
+    };
+  }, []);
+
+  if (mode === "diagnostico") return <Diagnostic onExit={toMenu} />;
+  if (mode === "online") return <OnlineGame key={invite} initialCode={invite} onExit={toMenu} onDiagnose={() => setMode("diagnostico")} />;
   if (mode === "solo") return <SoloGame onExit={toMenu} />;
   if (mode === "cidade") return <CityGame onExit={toMenu} />;
   return (

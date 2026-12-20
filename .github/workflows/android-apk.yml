@@ -10,6 +10,7 @@ on:
     paths:
       - "mobile/**"
       - "src/lib/sumico-gps/**"
+      - "src/lib/sumico/store.ts"
       - "src/components/sumico/engine.ts"
       - "src/components/sumico/render.ts"
       - ".github/workflows/android-apk.yml"

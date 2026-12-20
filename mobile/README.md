@@ -64,8 +64,25 @@ VITE_SERVER_URL=http://localhost:3000 npm run dev   # no browser, com o GPS do b
 npx cap sync android && npx cap open android        # Android Studio (Node 24+)
 ```
 
-## iOS (próximo passo)
-O código é o mesmo. Falta: `npx cap add ios`, as chaves de localização no `Info.plist`
-(`NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`,
-`UIBackgroundModes: location`) e compilar num Mac com Xcode. Para instalar em iPhones é preciso uma
-conta Apple Developer (99 €/ano) e distribuir por TestFlight.
+## iPhone
+Não há loja de apps grátis para iPhone: a Apple só deixa publicar na App Store com a conta
+**Apple Developer (99 USD/ano)**, mesmo para apps gratuitas. Há três caminhos, do mais barato ao oficial:
+
+1. **Versão web, grátis e já**: `.github/workflows/pages.yml` publica a app no GitHub Pages. No iPhone,
+   abre o endereço no Safari → Partilhar → **Adicionar ao ecrã principal**. Fica com ícone, abre em ecrã
+   inteiro, joga online com quem tem Android e os modos offline funcionam sem rede. Limite: o Safari não
+   dá GPS com o ecrã desligado, por isso a app mantém o ecrã ligado durante a partida.
+   Activar uma vez: Settings → Pages → Source: **GitHub Actions** (e o código tem de estar no `master`).
+2. **App iOS a sério, sem pagar**: `.github/workflows/ios.yml` compila num Mac do GitHub e publica
+   `Sumico-iPhone-sem-assinatura.ipa` na release **sumico-ios**. Instala-se com o **Sideloadly** ou o
+   **AltStore** num computador, com o teu Apple ID normal. Limite da Apple: dura 7 dias, depois reinstala-se.
+3. **App Store / TestFlight (oficial)**: com a conta Apple Developer, cria a app no App Store Connect
+   (bundle ID `app.sumico.gps`), uma chave de API (Users and Access → Integrations → Keys, papel Admin)
+   e põe estes segredos no repositório (Settings → Secrets and variables → Actions):
+   `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (conteúdo do ficheiro .p8).
+   A partir daí, cada alteração é assinada e enviada sozinha para o TestFlight; da lá submetes para a App Store.
+
+O projecto iOS está em `ios/` (Capacitor, Swift Package Manager): localização em segundo plano
+(`UIBackgroundModes: location`), textos de permissão em português, ícone sem transparência, links
+`sumico://sala/CÓDIGO`. A cada alteração, o workflow testa a app no simulador de iPhone: abre-a e corre o
+diagnóstico da ligação (cifra + brokers + ida e volta pela internet).

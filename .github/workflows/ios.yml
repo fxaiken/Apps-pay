@@ -1,0 +1,181 @@
+name: Sumiço — iPhone (iOS)
+
+# Num Mac do GitHub (grátis em repositórios públicos):
+#  1. compila a app iOS e testa-a no simulador de iPhone (abre, e o diagnóstico liga-se pela internet);
+#  2. publica um .ipa SEM assinatura na release "sumico-ios" (para instalar com Sideloadly/AltStore);
+#  3. SE existirem os segredos da conta Apple Developer, assina e envia para o TestFlight / App Store.
+#
+# Segredos (Settings → Secrets and variables → Actions → Secrets), todos da conta Apple Developer:
+#   APPLE_TEAM_ID       — Team ID (developer.apple.com → Membership)
+#   ASC_KEY_ID          — ID da chave da API do App Store Connect (Users and Access → Integrations → Keys, papel Admin)
+#   ASC_ISSUER_ID       — Issuer ID da mesma página
+#   ASC_KEY_P8          — conteúdo do ficheiro AuthKey_XXXX.p8
+on:
+  push:
+    branches:
+      - master
+      - "claude/**"
+    paths:
+      - "mobile/**"
+      - "src/lib/sumico-gps/**"
+      - "src/lib/sumico/store.ts"
+      - "src/components/sumico/engine.ts"
+      - "src/components/sumico/render.ts"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      PROJECT: mobile/ios/App/App.xcodeproj
+      HAS_APPLE: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Web build + cap sync
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+          xcodebuild -version
+
+      - name: Build for the iPhone simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build > build-sim.log 2>&1 || {
+              tail -80 build-sim.log
+              msg=$(grep -E "error:|BUILD FAILED" build-sim.log | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::error title=Falhou: compilar para o simulador::$msg"
+              exit 1
+            }
+          tail -3 build-sim.log
+
+      - name: Test in the iPhone simulator
+        id: sim
+        run: |
+          mkdir -p ios-out
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          ks=sorted([k for k in d if 'iOS' in k], reverse=True)
+          print(next(x['udid'] for k in ks for x in d[k] if x['name'].startswith('iPhone')))")
+          NAME=$(xcrun simctl list devices | grep "$UDID" | head -1 | sed 's/ (.*//;s/^ *//')
+          echo "simulador: $NAME ($UDID)" | tee ios-out/relatorio.txt
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(ls -d build/sim/Build/Products/Debug-iphonesimulator/App.app)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location-always app.sumico.gps || true
+          xcrun simctl location "$UDID" set 38.7223,-9.1393 || true
+          START=$(date "+%Y-%m-%d %H:%M:%S")
+          xcrun simctl launch "$UDID" app.sumico.gps
+          sleep 20
+          xcrun simctl io "$UDID" screenshot ios-out/01-menu-iphone.png
+          xcrun simctl openurl "$UDID" "sumico://diagnostico"
+          sleep 35
+          xcrun simctl io "$UDID" screenshot ios-out/02-diagnostico-iphone.png
+          xcrun simctl spawn "$UDID" log show --start "$START" --style compact \
+            --predicate 'process == "App"' > ios-out/registo-app.txt 2>&1 || true
+          if pgrep -f "Debug-iphonesimulator/App.app/App" > /dev/null; then echo "OK a app continua aberta (sem crash)" | tee -a ios-out/relatorio.txt; else echo "FALHA a app fechou (crash?)" | tee -a ios-out/relatorio.txt; fi
+          DIAG=$(grep -o 'SUMICO-DIAG {.*}' ios-out/registo-app.txt | tail -1 || true)
+          echo "${DIAG:-FALHA sem linha SUMICO-DIAG no registo}" | tee -a ios-out/relatorio.txt
+          grep -E "ERROR|error|⚡️" ios-out/registo-app.txt | tail -30 >> ios-out/relatorio.txt || true
+          echo "$DIAG" | grep -q '"roundTripMs":[0-9]' && echo "OK o iPhone joga online (ida e volta pela internet)" | tee -a ios-out/relatorio.txt
+          ! grep -q "^FALHA" ios-out/relatorio.txt && echo "$DIAG" | grep -q '"roundTripMs":[0-9]'
+
+      - name: Build unsigned .ipa (for sideloading)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} \
+            archive > build-ipa.log 2>&1 || {
+              tail -80 build-ipa.log
+              msg=$(grep -E "error:|ARCHIVE FAILED" build-ipa.log | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::error title=Falhou: .ipa sem assinatura::$msg"
+              exit 1
+            }
+          mkdir -p Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app Payload/
+          zip -qry Sumico-iPhone-sem-assinatura.ipa Payload
+          ls -la Sumico-iPhone-sem-assinatura.ipa
+
+      - name: Sign and upload to TestFlight / App Store
+        if: env.HAS_APPLE == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          mkdir -p ~/private_keys
+          KEY="$HOME/private_keys/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath build/AppStore.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} \
+            "${AUTH[@]}" archive > build-store.log 2>&1 || { tail -80 build-store.log; echo "::error title=Falhou: assinar::$(grep -E 'error:' build-store.log | tail -10 | tr '\n' ' ')"; exit 1; }
+          cat > ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/AppStore.xcarchive -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/export "${AUTH[@]}" > export.log 2>&1 || { tail -80 export.log; echo "::error title=Falhou: enviar para o App Store Connect::$(grep -E 'error' export.log | tail -10 | tr '\n' ' ')"; exit 1; }
+          echo "::notice title=Enviado para o TestFlight::Build 1.0.${{ github.run_number }} enviado. Aparece no App Store Connect → TestFlight em ~15 min."
+          rm -f "$KEY"
+
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f ios-out/relatorio.txt ]; then
+            msg=$(sed 's/%/%25/g' ios-out/relatorio.txt | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=Teste no simulador de iPhone (${{ steps.sim.outcome }})::$msg"
+          fi
+          NOTES="App do Sumiço para iPhone (build ${{ github.run_number }}, ${GITHUB_SHA::7}).
+
+          **Sumico-iPhone-sem-assinatura.ipa** — para instalar sem pagar à Apple: usa o Sideloadly ou o AltStore num computador com o teu Apple ID grátis (a app dura 7 dias e depois reinstala-se).
+
+          Para a App Store / TestFlight é precisa a conta Apple Developer (99 USD/ano): ver mobile/README.md.
+
+          Teste no simulador: ${{ steps.sim.outcome }}. Capturas: ficheiros *-iphone.png."
+          if ! gh release view sumico-ios > /dev/null 2>&1; then
+            gh release create sumico-ios --title "Sumiço — iPhone" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          else
+            gh release edit sumico-ios --notes "$NOTES"
+          fi
+          FILES=$(ls Sumico-iPhone-sem-assinatura.ipa ios-out/* 2>/dev/null || true)
+          [ -n "$FILES" ] && gh release upload sumico-ios $FILES --clobber
+          test "${{ steps.sim.outcome }}" = "success"

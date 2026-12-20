@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
+import { Haptics } from "@capacitor/haptics";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { GpsFix } from "@shared/protocol";
 
@@ -14,8 +15,9 @@ export type LocationError = "sem-permissao" | "indisponivel";
  */
 export async function watchLocation(onFix: (f: GpsFix) => void, onError: (e: LocationError) => void): Promise<() => void> {
   if (Capacitor.isNativePlatform()) {
-    if (Capacitor.getPlatform() === "android") {
-      // Android 13+: sem esta permissão a notificação (e o GPS em segundo plano) não arranca
+    {
+      // Android 13+: sem esta permissão a notificação (e o GPS em segundo plano) não arranca.
+      // iPhone: precisa dela para os avisos com o ecrã desligado.
       try {
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== "granted") await LocalNotifications.requestPermissions();
@@ -49,12 +51,28 @@ export async function watchLocation(onFix: (f: GpsFix) => void, onError: (e: Loc
     onError("indisponivel");
     return () => {};
   }
+  // No browser (ex.: iPhone pelo Safari) o GPS pára com o ecrã desligado: mantém o ecrã ligado.
+  let lock: { release(): Promise<void> } | null = null;
+  const wake = async () => {
+    try {
+      const wl = (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
+      if (wl && document.visibilityState === "visible") lock = await wl.request("screen");
+    } catch {
+      /* sem suporte */
+    }
+  };
+  wake();
+  document.addEventListener("visibilitychange", wake);
   const id = navigator.geolocation.watchPosition(
     (p) => onFix({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: p.timestamp }),
     (e) => onError(e.code === e.PERMISSION_DENIED ? "sem-permissao" : "indisponivel"),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
   );
-  return () => navigator.geolocation.clearWatch(id);
+  return () => {
+    navigator.geolocation.clearWatch(id);
+    document.removeEventListener("visibilitychange", wake);
+    lock?.release().catch(() => {});
+  };
 }
 
 export function openLocationSettings() {
@@ -63,6 +81,16 @@ export function openLocationSettings() {
 
 export function vibrate(pattern: number | number[]) {
   try {
+    if (Capacitor.isNativePlatform()) {
+      // padrão [vibra, pausa, vibra, …] → vibrações nativas (no iPhone não há navigator.vibrate)
+      const parts = Array.isArray(pattern) ? pattern : [pattern];
+      let t = 0;
+      parts.forEach((ms, i) => {
+        if (i % 2 === 0) setTimeout(() => Haptics.vibrate({ duration: ms }).catch(() => {}), t);
+        t += ms;
+      });
+      return;
+    }
     navigator.vibrate?.(pattern);
   } catch {
     // sem vibração

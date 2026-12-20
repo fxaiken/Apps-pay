@@ -16,7 +16,7 @@ const DEFAULT_BROKERS = [
   "wss://test.mosquitto.org:8081/mqtt",
 ];
 
-const BROKERS = ((import.meta.env.VITE_MQTT_BROKERS as string | undefined) ?? "")
+const BROKERS = ((import.meta.env?.VITE_MQTT_BROKERS as string | undefined) ?? "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
@@ -48,7 +48,50 @@ const dec = new TextDecoder();
 
 interface RoomCrypto {
   topic: string;
-  key: CryptoKey;
+  kind: "sistema" | "javascript";
+  encrypt(iv: Uint8Array, plain: Uint8Array): Promise<Uint8Array>;
+  decrypt(iv: Uint8Array, data: Uint8Array): Promise<Uint8Array>;
+}
+
+const SALT = "sumico-chave-v1";
+const ITERATIONS = 60_000;
+const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+/** Cifra do sistema (WebCrypto). Em algumas WebViews (ex.: iOS, capacitor://) pode não existir. */
+async function nativeCrypto(code: string): Promise<RoomCrypto> {
+  const subtle = crypto.subtle;
+  const hash = new Uint8Array(await subtle.digest("SHA-256", enc.encode(`sumico-topico-v1|${code}`)));
+  const base = await subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
+  const key = await subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: enc.encode(SALT), iterations: ITERATIONS },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+  return {
+    topic: `sumico-v1/${hex(hash.slice(0, 12))}`,
+    kind: "sistema",
+    encrypt: async (iv, plain) => new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv: iv as BufferSource }, key, plain as BufferSource)),
+    decrypt: async (iv, data) => new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: iv as BufferSource }, key, data as BufferSource)),
+  };
+}
+
+/** A mesma cifra em JavaScript puro (compatível byte a byte com a de cima). */
+async function jsCrypto(code: string): Promise<RoomCrypto> {
+  const [{ sha256 }, { pbkdf2Async }, { gcm }] = await Promise.all([
+    import("@noble/hashes/sha2.js"),
+    import("@noble/hashes/pbkdf2.js"),
+    import("@noble/ciphers/aes.js"),
+  ]);
+  const hash = sha256(enc.encode(`sumico-topico-v1|${code}`));
+  const key = await pbkdf2Async(sha256, enc.encode(code), enc.encode(SALT), { c: ITERATIONS, dkLen: 32 });
+  return {
+    topic: `sumico-v1/${hex(hash.slice(0, 12))}`,
+    kind: "javascript",
+    encrypt: async (iv, plain) => gcm(key, iv).encrypt(plain),
+    decrypt: async (iv, data) => gcm(key, iv).decrypt(data),
+  };
 }
 
 const cryptoCache = new Map<string, Promise<RoomCrypto>>();
@@ -56,19 +99,7 @@ const cryptoCache = new Map<string, Promise<RoomCrypto>>();
 function roomCrypto(code: string): Promise<RoomCrypto> {
   let p = cryptoCache.get(code);
   if (!p) {
-    p = (async () => {
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`sumico-topico-v1|${code}`)));
-      const topic = `sumico-v1/${Array.from(hash.slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("")}`;
-      const base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
-      const key = await crypto.subtle.deriveKey(
-        { name: "PBKDF2", hash: "SHA-256", salt: enc.encode("sumico-chave-v1"), iterations: 60_000 },
-        base,
-        { name: "AES-GCM", length: 256 },
-        false,
-        ["encrypt", "decrypt"],
-      );
-      return { topic, key };
-    })();
+    p = typeof crypto !== "undefined" && crypto.subtle ? nativeCrypto(code).catch(() => jsCrypto(code)) : jsCrypto(code);
     cryptoCache.set(code, p);
   }
   return p;
@@ -76,7 +107,7 @@ function roomCrypto(code: string): Promise<RoomCrypto> {
 
 async function seal(rc: RoomCrypto, msg: unknown): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, rc.key, enc.encode(JSON.stringify(msg))));
+  const data = await rc.encrypt(iv, enc.encode(JSON.stringify(msg)));
   const out = new Uint8Array(12 + data.length);
   out.set(iv);
   out.set(data, 12);
@@ -86,12 +117,15 @@ async function seal(rc: RoomCrypto, msg: unknown): Promise<Uint8Array> {
 async function open<T>(rc: RoomCrypto, bytes: Uint8Array): Promise<T | null> {
   if (bytes.length < 13) return null;
   try {
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, rc.key, bytes.slice(12));
+    const plain = await rc.decrypt(bytes.slice(0, 12), bytes.slice(12));
     return JSON.parse(dec.decode(plain)) as T;
   } catch {
     return null; // outra sala com o mesmo tópico, ou lixo: ignora
   }
 }
+
+/** Só para testes: as duas cifras dão o mesmo resultado. */
+export const _testCrypto = { nativeCrypto, jsCrypto, seal, open };
 
 // ------------------------------------------------------------------ brokers
 
@@ -288,4 +322,39 @@ export async function host(code: string, handle: (body: unknown) => Promise<{ st
     off();
     m.unsubscribe(qTopic);
   };
+}
+
+// ------------------------------------------------------------------ diagnóstico
+
+export interface Diagnosis {
+  crypto: string;
+  brokers: number;
+  total: number;
+  roundTripMs: number | null;
+  error: string | null;
+}
+
+/** Testa tudo o que o jogo online precisa: cifra, brokers e uma ida e volta pela internet. */
+export async function diagnose(): Promise<Diagnosis> {
+  const code = newRoomCode();
+  const result: Diagnosis = { crypto: "?", brokers: 0, total: brokerList().length, roundTripMs: null, error: null };
+  try {
+    result.crypto = (await roomCrypto(code)).kind;
+    const m = getMesh();
+    await m.ready(10_000);
+    await new Promise((r) => setTimeout(r, 1500)); // dar tempo aos outros brokers
+    result.brokers = m.connectedCount();
+    const stop = await host(code, async (b) => ({ status: 200, data: { eco: b } }));
+    const t0 = Date.now();
+    try {
+      const r = await request<{ eco: { teste: string } }>(code, { teste: code }, 12_000);
+      if (r.eco?.teste !== code) throw new Error("resposta errada");
+      result.roundTripMs = Date.now() - t0;
+    } finally {
+      stop();
+    }
+  } catch (e) {
+    result.error = e instanceof Error ? e.message : String(e);
+  }
+  return result;
 }

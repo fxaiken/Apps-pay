@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createGame, HEAD_START, RADII, step, WORLD, type Difficulty, type GameState, type Vec } from "./engine";
+import { createGame, HEAD_START, step, type Difficulty, type GameState } from "./engine";
+import { MultiplayerGame } from "./multiplayer";
+import { drawScene, type Scene } from "./render";
+import { useControls } from "./use-controls";
 
-type Screen = "menu" | "jogo" | "fim";
+type Screen = "menu" | "jogo" | "fim" | "amigos";
 
 interface Hud {
   time: number;
@@ -43,8 +46,8 @@ export function AppIcon({ size = 96 }: { size?: number }) {
   );
 }
 
-export function SumicoGame() {
-  const [screen, setScreen] = useState<Screen>("menu");
+export function SumicoGame({ initialRoom }: { initialRoom?: string }) {
+  const [screen, setScreen] = useState<Screen>(initialRoom ? "amigos" : "menu");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<{ status: GameState["status"]; score: number; time: number } | null>(null);
@@ -52,33 +55,14 @@ export function SumicoGame() {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<GameState | null>(null);
-  const keys = useRef(new Set<string>());
-  const stick = useRef<{ origin: Vec; cur: Vec; id: number } | null>(null);
-  const disguiseReq = useRef(false);
+  const controls = useControls();
+  const { readInput, takeDisguise, stick } = controls;
 
   const start = useCallback(() => {
     gameRef.current = createGame(difficulty);
     setResult(null);
     setScreen("jogo");
   }, [difficulty]);
-
-  // teclado
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      keys.current.add(e.key.toLowerCase());
-      if (e.key === " ") {
-        disguiseReq.current = true;
-        e.preventDefault();
-      }
-    };
-    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-    };
-  }, []);
 
   // ciclo do jogo
   useEffect(() => {
@@ -96,19 +80,8 @@ export function SumicoGame() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
-      const k = keys.current;
-      const input: Vec = {
-        x: (k.has("arrowright") || k.has("d") ? 1 : 0) - (k.has("arrowleft") || k.has("a") ? 1 : 0),
-        y: (k.has("arrowdown") || k.has("s") ? 1 : 0) - (k.has("arrowup") || k.has("w") ? 1 : 0),
-      };
-      if (stick.current) {
-        const s = stick.current;
-        input.x = (s.cur.x - s.origin.x) / 50;
-        input.y = (s.cur.y - s.origin.y) / 50;
-      }
-      step(g, dt, input, disguiseReq.current);
-      disguiseReq.current = false;
-      draw(ctx, canvas, g, stick.current, now / 1000);
+      step(g, dt, readInput(), takeDisguise());
+      drawScene(ctx, canvas, sceneOf(g), stick.current, now / 1000);
 
       hudTimer -= dt;
       if (hudTimer <= 0) {
@@ -136,20 +109,9 @@ export function SumicoGame() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
+    // readInput/takeDisguise só lêem refs: não precisam de reiniciar o ciclo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
-
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const p = { x: e.clientX, y: e.clientY };
-    stick.current = { origin: p, cur: p, id: e.pointerId };
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (stick.current?.id === e.pointerId) stick.current.cur = { x: e.clientX, y: e.clientY };
-  };
-  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (stick.current?.id === e.pointerId) stick.current = null;
-  };
 
   if (screen === "menu") {
     return (
@@ -158,8 +120,13 @@ export function SumicoGame() {
         setDifficulty={setDifficulty}
         best={best}
         onPlay={start}
+        onFriends={() => setScreen("amigos")}
       />
     );
+  }
+
+  if (screen === "amigos") {
+    return <MultiplayerGame initialRoom={initialRoom} onExit={() => setScreen("menu")} />;
   }
 
   return (
@@ -167,10 +134,7 @@ export function SumicoGame() {
       <canvas
         ref={canvasRef}
         className="absolute inset-0 h-full w-full"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        {...controls.canvasHandlers}
       />
 
       {hud && screen === "jogo" && (
@@ -218,7 +182,7 @@ export function SumicoGame() {
               disabled={hud.charges === 0 || hud.disguise > 0}
               onPointerDown={(e) => {
                 e.stopPropagation();
-                disguiseReq.current = true;
+                controls.requestDisguise();
               }}
               className="flex h-16 w-16 flex-col items-center justify-center rounded-full bg-[#7c4dff] text-xs font-semibold shadow-lg disabled:opacity-35"
             >
@@ -275,11 +239,13 @@ function Menu({
   setDifficulty,
   best,
   onPlay,
+  onFriends,
 }: {
   difficulty: Difficulty;
   setDifficulty: (d: Difficulty) => void;
   best: number;
   onPlay: () => void;
+  onFriends: () => void;
 }) {
   return (
     <div className="min-h-full bg-[#121316] text-[#e3e3e3]">
@@ -303,8 +269,8 @@ function Menu({
             <div className="text-xs text-white/50">por partida</div>
           </div>
           <div className="flex-1">
-            <div className="font-semibold text-white">1 jogador</div>
-            <div className="text-xs text-white/50">contra a IA</div>
+            <div className="font-semibold text-white">1–10</div>
+            <div className="text-xs text-white/50">jogadores</div>
           </div>
         </div>
 
@@ -314,6 +280,13 @@ function Menu({
           className="mt-6 h-12 w-full rounded-full bg-[#a8c7fa] text-lg font-medium text-[#062e6f] transition active:scale-[.98]"
         >
           Jogar
+        </button>
+        <button
+          type="button"
+          onClick={onFriends}
+          className="mt-3 h-12 w-full rounded-full border border-white/25 text-lg font-medium text-[#a8c7fa] transition active:scale-[.98]"
+        >
+          Jogar com amigos
         </button>
 
         <h2 className="mt-9 text-xl font-semibold text-white">Dificuldade</h2>
@@ -367,224 +340,21 @@ function fmt(s: number) {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 }
 
-function draw(
-  ctx: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-  g: GameState,
-  stick: { origin: Vec; cur: Vec } | null,
-  time: number,
-) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-  }
-  const zoom = Math.max(0.75, Math.min(1.4, Math.min(w, h) / 520));
-  const p = g.player;
-  const camX = Math.max(w / 2 / zoom, Math.min(WORLD - w / 2 / zoom, p.x));
-  const camY = Math.max(h / 2 / zoom, Math.min(WORLD - h / 2 / zoom, p.y));
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#0e0f13";
-  ctx.fillRect(0, 0, w, h);
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-camX, -camY);
-
-  // ruas
-  ctx.fillStyle = "#2a2d35";
-  ctx.fillRect(0, 0, WORLD, WORLD);
-  ctx.strokeStyle = "rgba(255,255,255,.08)";
-  ctx.setLineDash([14, 14]);
-  ctx.lineWidth = 2;
-  for (let k = 0; k <= WORLD; k += 200) {
-    ctx.beginPath();
-    ctx.moveTo(k, 0);
-    ctx.lineTo(k, WORLD);
-    ctx.moveTo(0, k);
-    ctx.lineTo(WORLD, k);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  // parques e arbustos
-  for (const pk of g.parks) {
-    ctx.fillStyle = "#1d3b2a";
-    roundRect(ctx, pk.x, pk.y, pk.w, pk.h, 10);
-    ctx.fill();
-  }
-  for (const b of g.bushes) {
-    ctx.fillStyle = "#2e6b40";
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3c8752";
-    ctx.beginPath();
-    ctx.arc(b.x - b.r * 0.25, b.y - b.r * 0.25, b.r * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // prédios
-  for (const b of g.buildings) {
-    ctx.fillStyle = "#1a1c22";
-    roundRect(ctx, b.x + 4, b.y + 6, b.w, b.h, 6);
-    ctx.fill();
-    ctx.fillStyle = "#3b404c";
-    roundRect(ctx, b.x, b.y, b.w, b.h, 6);
-    ctx.fill();
-    ctx.fillStyle = "#454b59";
-    roundRect(ctx, b.x + 10, b.y + 10, b.w - 20, b.h - 20, 4);
-    ctx.fill();
-  }
-
-  // itens
-  for (const it of g.items) {
-    if (it.taken) continue;
-    const bob = Math.sin(time * 4 + it.x) * 2;
-    if (it.kind === "moeda") {
-      ctx.fillStyle = "#ffca28";
-      ctx.beginPath();
-      ctx.arc(it.x, it.y + bob, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = "#b388ff";
-      ctx.beginPath();
-      ctx.moveTo(it.x, it.y - 9 + bob);
-      ctx.lineTo(it.x + 8, it.y + bob);
-      ctx.lineTo(it.x, it.y + 9 + bob);
-      ctx.lineTo(it.x - 8, it.y + bob);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  // caçadores e área de visão
-  for (const hn of g.hunters) {
-    ctx.fillStyle = hn.mode === "persegue" ? "rgba(255,82,82,.16)" : "rgba(255,82,82,.07)";
-    ctx.beginPath();
-    ctx.arc(hn.x, hn.y, g.visionRange, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (const hn of g.hunters) {
-    ctx.fillStyle = "#ff5252";
-    ctx.beginPath();
-    ctx.arc(hn.x, hn.y, RADII.HUNTER_R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(hn.mode === "persegue" ? "!" : hn.mode === "investiga" ? "?" : "", hn.x, hn.y + 1);
-  }
-
-  // pulso do radar
-  if (g.pingFx) {
-    const a = g.pingFx.age;
-    ctx.strokeStyle = `rgba(255,82,82,${Math.max(0, 1 - a / 2.5)})`;
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(g.pingFx.x, g.pingFx.y, ((a * 120 + i * 40) % 160) + 10, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-
-  // jogador
-  const alpha = p.disguise > 0 ? 0.45 : p.hidden ? 0.6 : 1;
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = "rgba(168,199,250,.25)";
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, RADII.PLAYER_R + 6 + Math.sin(time * 5) * 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = p.disguise > 0 ? "#b388ff" : "#a8c7fa";
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, RADII.PLAYER_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#062e6f";
-  ctx.fillRect(p.x - 6, p.y - 3, 12, 4);
-  ctx.globalAlpha = 1;
-
-  // zona segura: escurece o exterior
-  ctx.fillStyle = "rgba(120,0,40,.32)";
-  ctx.beginPath();
-  ctx.rect(-50, -50, WORLD + 100, WORLD + 100);
-  ctx.arc(g.zone.cx, g.zone.cy, g.zone.r, 0, Math.PI * 2, true);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,.7)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(g.zone.cx, g.zone.cy, g.zone.r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // seta para o centro da zona quando estás fora
-  const dz = Math.hypot(p.x - g.zone.cx, p.y - g.zone.cy);
-  if (dz > g.zone.r) {
-    const ang = Math.atan2(g.zone.cy - p.y, g.zone.cx - p.x);
-    const sx = w / 2 + (p.x - camX) * zoom;
-    const sy = h / 2 + (p.y - camY) * zoom;
-    ctx.save();
-    ctx.translate(sx + Math.cos(ang) * 40, sy + Math.sin(ang) * 40);
-    ctx.rotate(ang);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(10, 0);
-    ctx.lineTo(-6, -7);
-    ctx.lineTo(-6, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // minimapa
-  const mm = Math.min(120, w * 0.28);
-  const mx = w - mm - 12;
-  const my = 84;
-  const s = mm / WORLD;
-  ctx.fillStyle = "rgba(0,0,0,.55)";
-  roundRect(ctx, mx - 4, my - 4, mm + 8, mm + 8, 8);
-  ctx.fill();
-  ctx.fillStyle = "#3b404c";
-  for (const b of g.buildings) ctx.fillRect(mx + b.x * s, my + b.y * s, b.w * s, b.h * s);
-  ctx.fillStyle = "#1d3b2a";
-  for (const pk of g.parks) ctx.fillRect(mx + pk.x * s, my + pk.y * s, pk.w * s, pk.h * s);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(mx, my, mm, mm);
-  ctx.clip();
-  ctx.strokeStyle = "rgba(255,255,255,.8)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(mx + g.zone.cx * s, my + g.zone.cy * s, g.zone.r * s, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = "#a8c7fa";
-  ctx.beginPath();
-  ctx.arc(mx + p.x * s, my + p.y * s, 3, 0, Math.PI * 2);
-  ctx.fill();
-
-  // joystick virtual
-  if (stick) {
-    ctx.strokeStyle = "rgba(255,255,255,.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(stick.origin.x, stick.origin.y, 50, 0, Math.PI * 2);
-    ctx.stroke();
-    const dx = stick.cur.x - stick.origin.x;
-    const dy = stick.cur.y - stick.origin.y;
-    const l = Math.min(50, Math.hypot(dx, dy));
-    const a = Math.atan2(dy, dx);
-    ctx.fillStyle = "rgba(255,255,255,.5)";
-    ctx.beginPath();
-    ctx.arc(stick.origin.x + Math.cos(a) * l, stick.origin.y + Math.sin(a) * l, 20, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+function sceneOf(g: GameState): Scene {
+  return {
+    city: g,
+    items: g.items,
+    zone: g.zone,
+    visionRange: g.visionRange,
+    me: { x: g.player.x, y: g.player.y, role: "fugitivo", disguised: g.player.disguise > 0, hidden: g.player.hidden },
+    actors: g.hunters.map((h) => ({
+      x: h.x,
+      y: h.y,
+      role: "cacador",
+      label: h.mode === "persegue" ? "!" : h.mode === "investiga" ? "?" : "",
+      alert: h.mode === "persegue",
+    })),
+    pingFx: g.pingFx,
+    showHunterVision: true,
+  };
 }

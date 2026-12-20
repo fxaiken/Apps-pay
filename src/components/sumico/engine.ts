@@ -7,7 +7,7 @@ export interface Vec {
   y: number;
 }
 
-interface Rect {
+export interface Rect {
   x: number;
   y: number;
   w: number;
@@ -21,12 +21,18 @@ interface Hunter extends Vec {
   speed: number;
 }
 
-interface Item extends Vec {
+export interface Item extends Vec {
   kind: "moeda" | "disfarce";
   taken: boolean;
 }
 
-export interface GameState {
+export interface City {
+  buildings: Rect[];
+  parks: Rect[];
+  bushes: (Vec & { r: number })[];
+}
+
+export interface GameState extends City {
   t: number;
   duration: number;
   player: Vec & { energy: number; disguise: number; charges: number; hidden: boolean };
@@ -45,12 +51,13 @@ export interface GameState {
 }
 
 export const WORLD = 1400;
-const CELL = 200;
+export const CELL = 200;
 const STREET = 60;
 const NODES = WORLD / CELL + 1; // cruzamentos por linha
 const PLAYER_R = 11;
 const HUNTER_R = 12;
-const PLAYER_SPEED = 150;
+export const PLAYER_SPEED = 150;
+export const ZONE_MIN = 240;
 export const HEAD_START = 8;
 
 const SETTINGS: Record<Difficulty, { hunters: number; hSpeed: number; ping: number; vision: number }> = {
@@ -75,9 +82,9 @@ function circleHitsRect(c: Vec, r: number, b: Rect) {
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function createGame(difficulty: Difficulty, seed = Date.now()): GameState {
+/** Cidade determinística a partir da semente: igual no servidor e em todos os jogadores. */
+export function createCity(seed: number): City & { items: Item[]; zoneCenter: Vec } {
   const rand = rng(seed);
-  const cfg = SETTINGS[difficulty];
   const buildings: Rect[] = [];
   const parks: Rect[] = [];
   const bushes: (Vec & { r: number })[] = [];
@@ -114,7 +121,13 @@ export function createGame(difficulty: Difficulty, seed = Date.now()): GameState
   };
   for (let k = 0; k < 18; k++) items.push({ ...onStreet(), kind: "moeda", taken: false });
   for (let k = 0; k < 4; k++) items.push({ ...onStreet(), kind: "disfarce", taken: false });
+  const zoneCenter = { x: CELL * (2 + Math.floor(rand() * 3)), y: CELL * (2 + Math.floor(rand() * 3)) };
+  return { buildings, parks, bushes, items, zoneCenter };
+}
 
+export function createGame(difficulty: Difficulty, seed = Date.now()): GameState {
+  const cfg = SETTINGS[difficulty];
+  const { buildings, parks, bushes, items, zoneCenter } = createCity(seed);
   const player = { x: CELL * 3, y: CELL * 3, energy: 100, disguise: 0, charges: 1, hidden: false };
   const corners: Vec[] = [
     { x: CELL, y: CELL },
@@ -130,8 +143,6 @@ export function createGame(difficulty: Difficulty, seed = Date.now()): GameState
     speed: cfg.hSpeed,
   }));
 
-  const zoneCenter = { x: CELL * (2 + Math.floor(rand() * 3)), y: CELL * (2 + Math.floor(rand() * 3)) };
-
   return {
     t: 0,
     duration: 180,
@@ -142,7 +153,7 @@ export function createGame(difficulty: Difficulty, seed = Date.now()): GameState
     bushes,
     items,
     score: 0,
-    zone: { cx: zoneCenter.x, cy: zoneCenter.y, r: WORLD, r0: WORLD, r1: 240 },
+    zone: { cx: zoneCenter.x, cy: zoneCenter.y, r: WORLD, r0: WORLD, r1: ZONE_MIN },
     nextPing: cfg.ping,
     pingEvery: cfg.ping,
     pingFx: null,
@@ -151,19 +162,19 @@ export function createGame(difficulty: Difficulty, seed = Date.now()): GameState
   };
 }
 
-function blocked(g: GameState, p: Vec, r: number) {
+export function blocked(g: City, p: Vec, r: number) {
   if (p.x < r || p.y < r || p.x > WORLD - r || p.y > WORLD - r) return true;
   return g.buildings.some((b) => circleHitsRect(p, r, b));
 }
 
-function moveWithSlide(g: GameState, e: Vec, dx: number, dy: number, r: number) {
+function moveWithSlide(g: City, e: Vec, dx: number, dy: number, r: number) {
   const nx = { x: e.x + dx, y: e.y };
   if (!blocked(g, nx, r)) e.x = nx.x;
   const ny = { x: e.x, y: e.y + dy };
   if (!blocked(g, ny, r)) e.y = ny.y;
 }
 
-function lineOfSight(g: GameState, a: Vec, b: Vec) {
+export function lineOfSight(g: City, a: Vec, b: Vec) {
   const d = dist(a, b);
   const steps = Math.ceil(d / 8);
   for (let i = 1; i < steps; i++) {
@@ -199,23 +210,40 @@ function randomNodeInZone(g: GameState): Vec {
   return { x: g.zone.cx, y: g.zone.cy };
 }
 
+/** Move uma personagem conforme o comando (joystick/teclado), deslizando nas paredes. */
+export function moveActor(city: City, e: Vec, input: Vec, speed: number, dt: number, r = PLAYER_R) {
+  const len = Math.hypot(input.x, input.y);
+  if (len <= 0.05) return;
+  const k = Math.min(1, len) / len;
+  moveWithSlide(city, e, input.x * k * speed * dt, input.y * k * speed * dt, r);
+}
+
+export const inBush = (city: City, p: Vec) => city.bushes.some((b) => dist(b, p) < b.r);
+
+/** Regra de visão partilhada: alcance, paredes, arbustos e disfarce. */
+export function canSee(city: City, from: Vec, to: Vec, range: number, hidden: boolean, disguised: boolean) {
+  const d = dist(from, to);
+  if (disguised || d > range || (hidden && d >= 45)) return false;
+  return lineOfSight(city, from, to);
+}
+
+/** A zona encolhe linearmente até 85% da duração. */
+export const zoneRadius = (t: number, duration: number) =>
+  WORLD + (ZONE_MIN - WORLD) * Math.min(1, Math.max(0, t) / (duration * 0.85));
+
 export function step(g: GameState, dt: number, input: Vec, useDisguise: boolean) {
   if (g.status !== "jogando") return;
   g.t += dt;
   const p = g.player;
 
   // jogador
-  const len = Math.hypot(input.x, input.y);
-  if (len > 0.05) {
-    const k = Math.min(1, len) / len;
-    moveWithSlide(g, p, input.x * k * PLAYER_SPEED * dt, input.y * k * PLAYER_SPEED * dt, PLAYER_R);
-  }
+  moveActor(g, p, input, PLAYER_SPEED, dt);
   if (useDisguise && p.charges > 0 && p.disguise <= 0) {
     p.charges--;
     p.disguise = 6;
   }
   p.disguise = Math.max(0, p.disguise - dt);
-  p.hidden = g.bushes.some((b) => dist(b, p) < b.r);
+  p.hidden = inBush(g, p);
 
   // itens
   for (const it of g.items) {
@@ -227,8 +255,7 @@ export function step(g: GameState, dt: number, input: Vec, useDisguise: boolean)
   }
 
   // zona encolhe até 85% do tempo
-  const f = Math.min(1, g.t / (g.duration * 0.85));
-  g.zone.r = g.zone.r0 + (g.zone.r1 - g.zone.r0) * f;
+  g.zone.r = zoneRadius(g.t, g.duration);
   const outside = Math.hypot(p.x - g.zone.cx, p.y - g.zone.cy) > g.zone.r;
   p.energy = Math.max(0, Math.min(100, p.energy + (outside ? -9 : 2) * dt));
   if (p.energy <= 0) g.status = "sem-energia";
@@ -258,10 +285,7 @@ export function step(g: GameState, dt: number, input: Vec, useDisguise: boolean)
 
   // caçadores
   for (const h of g.hunters) {
-    const d = dist(h, p);
-    const canSee =
-      p.disguise <= 0 && d < g.visionRange && (!p.hidden || d < 45) && lineOfSight(g, h, p);
-    if (canSee) {
+    if (canSee(g, h, p, g.visionRange, p.hidden, p.disguise > 0)) {
       h.mode = "persegue";
       h.lastSeen = { x: p.x, y: p.y };
     } else if (h.mode === "persegue") {

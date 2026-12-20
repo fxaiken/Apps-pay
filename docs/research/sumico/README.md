@@ -32,6 +32,22 @@ Sumiço é um jogo **original** do mesmo género, não uma cópia: nome, ícone,
   teclado (setas/WASD + Espaço) e joystick virtual por toque.
 - `src/app/sumico/page.tsx` — rota `/sumico`.
 
+## Multijogador (lobby por código)
+- **Fluxo**: "Jogar com amigos" → nome → *Criar sala* (código de 4 letras) ou *Entrar*. O link
+  `/sumico?sala=CODIGO` abre directamente a entrada. O anfitrião escolhe duração, nº de caçadores e
+  intervalo do radar; os papéis são sorteados. "Nova ronda" volta a sortear.
+- **Rede**: `POST /api/sumico` (`criar`, `entrar`, `iniciar`, `sync`, `sair`). Cada browser envia a sua
+  posição ~10×/s e recebe o estado da sala. Os relógios são alinhados pela hora do servidor.
+- **O servidor é o árbitro** (`src/lib/sumico/rooms.ts`): decide capturas (distância), fim de jogo e
+  **o que cada jogador pode ver** — um caçador só recebe a posição de um fugitivo se o vir (alcance,
+  paredes, arbustos, disfarce) ou a zona aproximada no momento do radar. Assim não dá para fazer batota
+  a olhar para a rede.
+- **Armazenamento** (`src/lib/sumico/store.ts`): em memória por omissão — funciona em `npm run dev`,
+  `npm start` e Docker (um só processo). **Na Vercel** (várias instâncias) é obrigatório um Redis:
+  defina `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` (ou `KV_REST_API_URL`/`KV_REST_API_TOKEN`
+  da integração Upstash da Vercel). Cada jogador só escreve no seu campo e as capturas usam `HSETNX`,
+  por isso pedidos simultâneos não se apagam.
+
 ## Próximos passos possíveis
-Multijogador real com lobby por código (WebSocket) e um modo com GPS do telemóvel
-(`navigator.geolocation.watchPosition`) sobre um mapa real.
+Modo com GPS real do telemóvel (`navigator.geolocation.watchPosition`) sobre um mapa real, e WebSockets
+em vez de polling se o número de jogadores crescer.

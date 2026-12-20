@@ -1,0 +1,94 @@
+name: Sumiço — APK Android
+
+# Compila a app móvel (mobile/) e publica o APK na release "sumico-android",
+# para se poder descarregar directamente no telemóvel.
+on:
+  push:
+    branches:
+      - master
+      - "claude/**"
+    paths:
+      - "mobile/**"
+      - "src/lib/sumico-gps/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        # Endereço do servidor do jogo: Settings → Secrets and variables → Actions → Variables → SUMICO_SERVER_URL
+        env:
+          VITE_SERVER_URL: ${{ vars.SUMICO_SERVER_URL }}
+        run: npm run build
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Install Android platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/sumico.apk"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sumico-apk
+          path: sumico.apk
+
+      - name: Publish to release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER: ${{ vars.SUMICO_SERVER_URL }}
+        run: |
+          NOTES="APK de teste do Sumiço (build ${{ github.run_number }}, ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}).
+
+          Abre esta página no telemóvel Android, descarrega **sumico.apk** e instala (permite \"instalar apps desconhecidas\" quando o Android pedir).
+
+          Servidor configurado: ${SERVER:-nenhum — define-o na app, no ecrã inicial}."
+          if ! gh release view sumico-android > /dev/null 2>&1; then
+            gh release create sumico-android --title "Sumiço — APK Android" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          else
+            gh release edit sumico-android --notes "$NOTES"
+          fi
+          gh release upload sumico-android sumico.apk --clobber

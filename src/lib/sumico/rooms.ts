@@ -126,12 +126,12 @@ export async function createRoom(rawName: unknown) {
 async function load(code: string) {
   const store = getStore();
   // primeiro lemos a meta para saber o jogo actual; as capturas são por jogo
-  const first = await store.read<Meta, PlayerRec>(code, 0);
+  const first = await store.read<Meta, PlayerRec>(code, []);
   if (!first) throw new RoomError("Sala não encontrada. Confirma o código.", 404);
-  if (first.meta.gameId === 0) return first;
-  const snap = await store.read<Meta, PlayerRec>(code, first.meta.gameId);
+  if (first.meta.gameId === 0) return { ...first, caught: {} as Record<string, string> };
+  const snap = await store.read<Meta, PlayerRec>(code, [`c:${first.meta.gameId}`]);
   if (!snap) throw new RoomError("Sala não encontrada.", 404);
-  return snap;
+  return { ...snap, caught: snap.buckets[`c:${first.meta.gameId}`] ?? {} };
 }
 
 export async function joinRoom(rawCode: unknown, rawName: unknown) {
@@ -279,7 +279,7 @@ export async function sync(rawCode: unknown, id: unknown, token: unknown, state:
             : null;
       if (!pair) continue;
       if (Math.hypot(pair.hider.x - pair.hunter.x, pair.hider.y - pair.hunter.y) < MP.catchDist) {
-        await store.markCaught(code, meta.gameId, pair.hider.id, pair.hunter.id);
+        await store.setOnce(code, `c:${meta.gameId}`, pair.hider.id, pair.hunter.id);
         caught[pair.hider.id] ??= pair.hunter.id;
       }
     }

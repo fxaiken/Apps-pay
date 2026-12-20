@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sumiço</string>
+    <string name="title_activity_main">Sumiço</string>
+    <string name="package_name">app.sumico.gps</string>
+    <string name="custom_url_scheme">app.sumico.gps</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Partida em curso</string>
+    <string name="capacitor_background_geolocation_notification_color">#7C4DFF</string>
+</resources>

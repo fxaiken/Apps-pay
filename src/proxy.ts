@@ -25,6 +25,8 @@ export function proxy(request: NextRequest) {
   });
 }
 
+// A API do Sumiço GPS fica de fora: é chamada pela app móvel (que não consegue responder ao
+// pedido de senha do browser) e não usa nenhuma chave privada do servidor.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/sumico-gps).*)"],
 };

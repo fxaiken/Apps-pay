@@ -1,0 +1,597 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { App as CapApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
+import {
+  DEFAULT_GPS_SETTINGS,
+  GPS,
+  GPS_OPTIONS,
+  gpsPingTime,
+  gpsZoneRadius,
+  type GpsFix,
+  type GpsSession,
+  type GpsSettings,
+  type GpsSyncResponse,
+} from "@shared/protocol";
+import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveName, saveSession, setServer } from "./api";
+import { GameMap } from "./game-map";
+import { openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
+
+const fmt = (sec: number) => {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+};
+
+const meters = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} km` : `${m} m`);
+
+export function App() {
+  const [session, setSession] = useState<GpsSession | null>(savedSession);
+  const [room, setRoom] = useState<GpsSyncResponse | null>(null);
+  const [fix, setFix] = useState<GpsFix | null>(null);
+  const [gpsError, setGpsError] = useState<LocationError | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(savedName);
+  const [code, setCode] = useState("");
+  const [settings, setSettings] = useState<GpsSettings>(DEFAULT_GPS_SETTINGS);
+  const [clock, setClock] = useState(() => Date.now());
+  const [toast, setToast] = useState<{ text: string; until: number } | null>(null);
+  const [recenter, setRecenter] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const [editServer, setEditServer] = useState(false);
+  const [serverInput, setServerInput] = useState(getServer);
+
+  const fixRef = useRef<GpsFix | null>(null);
+  const gpsErrorRef = useRef<LocationError | null>(null);
+  const roomRef = useRef<GpsSyncResponse | null>(null);
+  const offsetRef = useRef(0);
+  const lastSync = useRef(0);
+  const inFlight = useRef(false);
+  const lastPing = useRef(0);
+  const lastDanger = useRef(0);
+  const lastPhase = useRef<string>("");
+
+  const show = (text: string, ms = 4000) => setToast({ text, until: Date.now() + ms });
+
+  const reset = useCallback((message = "") => {
+    saveSession(null);
+    setSession(null);
+    setRoom(null);
+    roomRef.current = null;
+    lastPing.current = 0;
+    lastPhase.current = "";
+    if (message) setError(message);
+  }, []);
+
+  // ----------------------------------------------------------- sincronização
+  const doSync = useCallback(async () => {
+    if (!session || inFlight.current) return;
+    inFlight.current = true;
+    lastSync.current = Date.now();
+    const f = fixRef.current;
+    const t0 = Date.now();
+    try {
+      // O GPS só avisa quando nos mexemos: parado num esconderijo, a última posição continua
+      // válida enquanto o GPS estiver a funcionar. Envia-se com a hora actual.
+      const res = await api<GpsSyncResponse>({
+        action: "sync",
+        ...session,
+        fix: f && !gpsErrorRef.current ? { ...f, at: Date.now() } : undefined,
+      });
+      const t1 = Date.now();
+      const off = res.now - (t0 + t1) / 2;
+      offsetRef.current = roomRef.current ? offsetRef.current * 0.7 + off * 0.3 : off;
+
+      // eventos: radar, perigo, fim
+      if (res.phase === "jogo" && res.ping > lastPing.current && lastPing.current > 0) {
+        if (res.me.role === "fugitivo" && res.me.status === "vivo") {
+          show(res.me.disguisedPing === res.ping ? "🎭 O disfarce escondeu-te deste radar" : "📡 Radar! Os caçadores viram a tua zona");
+        } else if (res.me.role === "cacador") {
+          show("📡 Radar! Vê no mapa onde andam os fugitivos");
+        }
+        vibrate([200, 100, 200]);
+      }
+      if (res.phase === "jogo") lastPing.current = res.ping || 0.5;
+      if (res.danger !== null && Date.now() - lastDanger.current > 10_000) {
+        lastDanger.current = Date.now();
+        vibrate([400, 150, 400, 150, 400]);
+      }
+      if (lastPhase.current === "jogo" && res.phase === "fim") vibrate(800);
+      if (lastPhase.current !== "jogo" && res.phase === "jogo") {
+        vibrate(300);
+        lastPing.current = res.ping || 0.5;
+      }
+      lastPhase.current = res.phase;
+
+      roomRef.current = res;
+      setRoom(res);
+      setOffline(false);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) reset(err.message);
+      else setOffline(true);
+    } finally {
+      inFlight.current = false;
+    }
+  }, [session, reset]);
+
+  useEffect(() => {
+    if (!session) return;
+    doSync();
+    const t = setInterval(() => {
+      const every = roomRef.current?.phase === "jogo" ? GPS.syncMs : 3000;
+      if (Date.now() - lastSync.current >= every) doSync();
+    }, 500);
+    return () => clearInterval(t);
+  }, [session, doSync]);
+
+  // GPS enquanto estiver numa sala
+  useEffect(() => {
+    if (!session) return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    watchLocation(
+      (f) => {
+        fixRef.current = f;
+        setFix(f);
+        setGpsError(null);
+        gpsErrorRef.current = null;
+        // em segundo plano os temporizadores abrandam: aproveitar cada posição para sincronizar
+        if (Date.now() - lastSync.current >= GPS.syncMs) doSync();
+      },
+      (e) => {
+        gpsErrorRef.current = e;
+        setGpsError(e);
+      },
+    ).then((s) => {
+      if (cancelled) s();
+      else stop = s;
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [session, doSync]);
+
+  // relógio para as contagens
+  useEffect(() => {
+    const t = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // botão "voltar" do Android: durante uma sala, minimiza em vez de fechar
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const h = CapApp.addListener("backButton", () => {
+      if (roomRef.current) CapApp.minimizeApp();
+      else CapApp.exitApp();
+    });
+    return () => {
+      h.then((x) => x.remove());
+    };
+  }, []);
+
+  // ----------------------------------------------------------- acções
+  const run = async (fn: () => Promise<void>) => {
+    setError("");
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const enter = (action: "criar" | "entrar") =>
+    run(async () => {
+      saveName(name.trim());
+      const s =
+        action === "criar"
+          ? await api<GpsSession>({ action, name })
+          : await api<GpsSession>({ action, name, code: code.trim().toUpperCase() });
+      saveSession(s);
+      setSession(s);
+    });
+
+  const start = () =>
+    run(async () => {
+      if (!session) return;
+      const f = fixRef.current;
+      if (!f) throw new Error("Ainda sem GPS. Espera uns segundos ao ar livre.");
+      await api({ action: "iniciar", ...session, settings, center: { lat: f.lat, lng: f.lng } });
+      await doSync();
+    });
+
+  const leave = () => {
+    if (!session) return;
+    if (roomRef.current?.phase === "jogo" && !window.confirm("Sair da partida a meio?")) return;
+    api({ action: "sair", ...session }).catch(() => {});
+    reset();
+  };
+
+  const catchOne = (target: string, who: string) =>
+    run(async () => {
+      if (!session) return;
+      await api({ action: "apanhar", ...session, target });
+      vibrate(600);
+      show(`🚨 Apanhaste ${who}!`);
+      await doSync();
+    });
+
+  const imCaught = () => {
+    if (!session || !window.confirm("Confirmas que foste apanhado?")) return;
+    run(async () => {
+      await api({ action: "fui-apanhado", ...session });
+      await doSync();
+    });
+  };
+
+  const disguise = () => {
+    if (!session || !window.confirm("Usar o disfarce? O próximo radar não te mostra. Só tens um por partida.")) return;
+    run(async () => {
+      await api({ action: "disfarce", ...session });
+      show("🎭 Disfarce activo: o próximo radar não te apanha");
+      await doSync();
+    });
+  };
+
+  const share = async () => {
+    if (!room) return;
+    const text = `Joga Sumiço comigo! Código da sala: ${room.code}`;
+    try {
+      await Share.share({ title: "Sumiço", text, dialogTitle: "Convidar amigos" });
+    } catch {
+      try {
+        await navigator.clipboard.writeText(text);
+        show("Convite copiado");
+      } catch {
+        // partilha cancelada
+      }
+    }
+  };
+
+  // ----------------------------------------------------------- vistas
+  const gpsBadge = (
+    <div className={`gps ${fix && !gpsError ? "ok" : "wait"}`}>
+      {gpsError === "sem-permissao" ? (
+        <button type="button" className="link" onClick={openLocationSettings}>
+          ⚠ Sem permissão de localização — abrir definições
+        </button>
+      ) : fix && !gpsError ? (
+        `📍 GPS ok · ±${Math.round(fix.acc)} m`
+      ) : (
+        "📍 À procura de GPS…"
+      )}
+    </div>
+  );
+
+  if (!session) {
+    return (
+      <div className="screen">
+        <div className="hero">
+          <Logo />
+          <h1>Sumiço</h1>
+          <p className="muted">Esconde-esconde a sério, na rua, com GPS.</p>
+        </div>
+
+        <label className="label" htmlFor="nome">
+          O teu nome
+        </label>
+        <input id="nome" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={16} placeholder="Ex.: Rita" />
+
+        <button type="button" className="btn primary" disabled={busy || !name.trim()} onClick={() => enter("criar")}>
+          Criar sala
+        </button>
+
+        <div className="divider">
+          <span>ou entra numa sala</span>
+        </div>
+        <div className="row">
+          <input
+            className="input code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))}
+            placeholder="CÓDIGO"
+            autoCapitalize="characters"
+            aria-label="Código da sala"
+          />
+          <button type="button" className="btn outline" disabled={busy || !name.trim() || code.length !== 4} onClick={() => enter("entrar")}>
+            Entrar
+          </button>
+        </div>
+        {error && <p className="error">{error}</p>}
+
+        <div className="howto">
+          <h2>Como se joga</h2>
+          <p>🔴 <b>Caçadores</b> esperam uns minutos de olhos fechados e depois vão à procura.</p>
+          <p>📡 De tempos a tempos, o <b>radar</b> mostra aos caçadores a zona aproximada de cada fugitivo — e aos fugitivos onde estão os caçadores.</p>
+          <p>⭕ A <b>zona</b> encolhe. Quem sair dela aparece ao vivo no mapa dos caçadores.</p>
+          <p>🙌 Para apanhar, o caçador tem de chegar a poucos metros e carregar em <b>Apanhar</b>.</p>
+          <p>🎭 Cada fugitivo tem um <b>disfarce</b> que o esconde de um radar.</p>
+        </div>
+
+        <div className="server">
+          {editServer ? (
+            <div className="row">
+              <input
+                className="input small"
+                value={serverInput}
+                onChange={(e) => setServerInput(e.target.value)}
+                placeholder="https://o-teu-site.vercel.app"
+                aria-label="Endereço do servidor"
+                inputMode="url"
+              />
+              <button
+                type="button"
+                className="btn outline small"
+                onClick={() => {
+                  setServer(serverInput);
+                  setServerInput(getServer());
+                  setEditServer(false);
+                }}
+              >
+                Guardar
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="link" onClick={() => setEditServer(true)}>
+              Servidor: {getServer() || "não configurado"} ✎
+            </button>
+          )}
+          {defaultServer && editServer && <p className="muted tiny">Deixa vazio para usar o servidor por omissão.</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (!room) {
+    return (
+      <div className="screen center">
+        <Logo />
+        <p className="muted">{offline ? "Sem ligação ao servidor. A tentar outra vez…" : "A ligar à sala…"}</p>
+        <button type="button" className="btn outline" onClick={() => reset()}>
+          Cancelar
+        </button>
+      </div>
+    );
+  }
+
+  const isHost = room.hostId === session.id;
+  const online = room.players.filter((p) => p.online);
+
+  if (room.phase === "sala") {
+    return (
+      <div className="screen">
+        <button type="button" className="link back" onClick={leave}>
+          ← Sair da sala
+        </button>
+        <div className="muted">Código da sala</div>
+        <div className="row code-row">
+          <div className="room-code">{room.code}</div>
+          <button type="button" className="btn outline small" onClick={share}>
+            Convidar
+          </button>
+        </div>
+        {gpsBadge}
+
+        <h2>
+          Jogadores ({online.length}/{GPS.maxPlayers})
+        </h2>
+        <ul className="players">
+          {online.map((p) => (
+            <li key={p.id}>
+              <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
+              <span className="grow">
+                {p.name}
+                {p.id === session.id && <span className="muted"> (tu)</span>}
+              </span>
+              {p.isHost && <span className="muted tiny">👑 anfitrião</span>}
+            </li>
+          ))}
+        </ul>
+
+        {isHost ? (
+          <>
+            <h2>Regras</h2>
+            <p className="muted tiny">A zona fica centrada onde estás quando carregares em Começar.</p>
+            <Choice label="Tamanho da zona (raio)" value={settings.radius} options={GPS_OPTIONS.radius} format={meters} onChange={(radius) => setSettings({ ...settings, radius })} />
+            <Choice label="Duração" value={settings.duration} options={GPS_OPTIONS.duration} format={(m) => `${m} min`} onChange={(duration) => setSettings({ ...settings, duration })} />
+            <Choice label="Tempo para se esconderem" value={settings.hideTime} options={GPS_OPTIONS.hideTime} format={(m) => `${m} min`} onChange={(hideTime) => setSettings({ ...settings, hideTime })} />
+            <Choice label="Radar a cada" value={settings.pingEvery} options={GPS_OPTIONS.pingEvery} format={(m) => `${m} min`} onChange={(pingEvery) => setSettings({ ...settings, pingEvery })} />
+            <Choice label="Caçadores" value={settings.hunters} options={[1, 2, 3]} format={String} onChange={(hunters) => setSettings({ ...settings, hunters })} />
+            <button type="button" className="btn primary" disabled={busy || online.length < 2 || !fix} onClick={start}>
+              {online.length < 2 ? "À espera de mais jogadores…" : !fix ? "À espera do GPS…" : "Começar partida"}
+            </button>
+          </>
+        ) : (
+          <p className="note">À espera que o anfitrião comece a partida…</p>
+        )}
+        {error && <p className="error">{error}</p>}
+        <p className="muted tiny">
+          Durante a partida o Sumiço partilha a tua localização com o servidor da sala, mesmo com o ecrã desligado (verás uma notificação). Ao saíres da sala, pára.
+        </p>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------------- partida / fim
+  const serverNow = clock + offsetRef.current;
+  const elapsed = (serverNow - room.startAt) / 1000;
+  const s = room.settings;
+  const role = room.me.role;
+  const alive = room.me.status === "vivo";
+  const hiding = elapsed < s.hideTime * 60;
+  const nextPingIn = gpsPingTime(room.ping + 1, s) - elapsed;
+  const zoneR = gpsZoneRadius(elapsed, s);
+  const hidersLeft = room.players.filter((p) => p.role === "fugitivo" && p.status !== "apanhado").length;
+  const toastText = toast && toast.until > clock ? toast.text : "";
+
+  let banner = "";
+  if (room.phase === "jogo") {
+    if (elapsed < 0) banner = "A partida vai começar…";
+    else if (role === "espectador") banner = "Entraste a meio: estás a ver. Jogas na próxima ronda.";
+    else if (!alive && room.me.status === "apanhado") banner = "Foste apanhado! Agora vês todos no mapa.";
+    else if (hiding)
+      banner =
+        role === "cacador"
+          ? `Fecha os olhos e conta! Podes ir em ${fmt(s.hideTime * 60 - elapsed)}`
+          : `Esconde-te! Os caçadores saem em ${fmt(s.hideTime * 60 - elapsed)}`;
+  }
+
+  return (
+    <div className="game">
+      <GameMap center={room.center} zoneRadius={zoneR} me={fix} myRole={role} seen={room.seen} recenter={recenter} />
+
+      <div className="hud-top">
+        <div className="card">
+          <div className="tiny muted">{role === "cacador" ? "🔴 Caçador" : role === "fugitivo" ? "🔵 Fugitivo" : "👀 A ver"}</div>
+          <div className="big">{fmt(s.duration * 60 - Math.max(0, elapsed))}</div>
+        </div>
+        <div className="mid">
+          {room.phase === "jogo" && !hiding && elapsed >= 0 && (
+            <div className={`chip ${nextPingIn < 15 ? "hot" : ""}`}>📡 Radar em {fmt(nextPingIn)}</div>
+          )}
+          {banner && <div className="chip light">{banner}</div>}
+          {toastText && <div className="chip hot">{toastText}</div>}
+          {room.danger !== null && role === "fugitivo" && alive && <div className="chip hot pulse">⚠ Caçador a ~{room.danger} m!</div>}
+          {offline && <div className="chip warn">Sem ligação — a tentar…</div>}
+          {gpsError && <div className="chip warn">GPS indisponível</div>}
+        </div>
+        <div className="card right">
+          <div className="tiny muted">Fugitivos</div>
+          <div className="big">{hidersLeft}</div>
+        </div>
+      </div>
+
+      <button type="button" className="fab recenter" onClick={() => setRecenter((n) => n + 1)} aria-label="Centrar em mim">
+        ◎
+      </button>
+      <button type="button" className="fab exit" onClick={leave} aria-label="Sair">
+        ✕
+      </button>
+
+      {room.phase === "jogo" && (
+        <div className="hud-bottom">
+          {role === "cacador" && alive && !hiding && (
+            <>
+              {room.catchable.length === 0 ? (
+                <div className="hint">Aproxima-te de um fugitivo (a menos de ~{GPS.catchBase} m) para o poderes apanhar.</div>
+              ) : (
+                room.catchable.map((c) => (
+                  <button key={c.id} type="button" className="btn danger" disabled={busy} onClick={() => catchOne(c.id, c.name)}>
+                    🙌 Apanhar {c.name} ({c.dist} m)
+                  </button>
+                ))
+              )}
+            </>
+          )}
+          {role === "fugitivo" && alive && (
+            <div className="row">
+              <button type="button" className="btn purple" disabled={busy || !room.me.disguiseLeft} onClick={disguise}>
+                🎭 {room.me.disguiseLeft ? "Disfarce" : room.me.disguisedPing > room.ping ? "Disfarce activo" : "Disfarce usado"}
+              </button>
+              <button type="button" className="btn outline" disabled={busy} onClick={imCaught}>
+                Fui apanhado
+              </button>
+            </div>
+          )}
+          {error && <p className="error">{error}</p>}
+        </div>
+      )}
+
+      {room.phase === "fim" && (
+        <div className="overlay">
+          <div className="sheet">
+            <div className="emoji">{room.winner === "fugitivos" ? "🏃" : "🚨"}</div>
+            <h2>{room.winner === "fugitivos" ? "Os fugitivos ganharam!" : "Os caçadores ganharam!"}</h2>
+            <ul className="players">
+              {[...room.players]
+                .filter((p) => p.role !== "espectador")
+                .sort((a, b) => b.score - a.score)
+                .map((p) => (
+                  <li key={p.id}>
+                    <span className={`dot ${p.role}`} />
+                    <span className="grow">
+                      {p.name}
+                      <span className="block muted tiny">
+                        {p.role === "cacador"
+                          ? `${p.catches} captura${p.catches === 1 ? "" : "s"}`
+                          : p.status === "apanhado"
+                            ? "apanhado"
+                            : "sobreviveu"}
+                      </span>
+                    </span>
+                    <b>{p.score}</b>
+                  </li>
+                ))}
+            </ul>
+            <div className="row">
+              <button type="button" className="btn outline" onClick={leave}>
+                Sair
+              </button>
+              {isHost ? (
+                <button type="button" className="btn primary" disabled={busy || online.length < 2 || !fix} onClick={start}>
+                  Nova ronda aqui
+                </button>
+              ) : (
+                <span className="muted tiny grow center-text">À espera do anfitrião…</span>
+              )}
+            </div>
+            {error && <p className="error">{error}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Choice({
+  label,
+  value,
+  options,
+  format,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  options: number[];
+  format: (v: number) => string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="choice">
+      <div className="label">{label}</div>
+      <div className="chips">
+        {options.map((o) => (
+          <button key={o} type="button" className={o === value ? "active" : ""} onClick={() => onChange(o)}>
+            {format(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <svg width="88" height="88" viewBox="0 0 96 96" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7c4dff" />
+          <stop offset="1" stopColor="#3d5afe" />
+        </linearGradient>
+      </defs>
+      <rect width="96" height="96" rx="24" fill="url(#lg)" />
+      <circle cx="48" cy="48" r="30" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="3" />
+      <circle cx="48" cy="48" r="18" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="3" />
+      <path d="M48 48 L48 18 A30 30 0 0 1 74 33 Z" fill="#fff" fillOpacity=".35" />
+      <path d="M36 62c0-10 5-18 12-18s12 8 12 18" fill="#fff" />
+      <circle cx="48" cy="37" r="7" fill="#fff" />
+      <rect x="38" y="35" width="20" height="5" rx="2.5" fill="#1a1a2e" />
+    </svg>
+  );
+}

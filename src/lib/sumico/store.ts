@@ -12,27 +12,28 @@ const TTL_SECONDS = 60 * 60 * 3;
 export interface RoomSnapshot<M, P> {
   meta: M;
   players: Record<string, P>;
-  caught: Record<string, string>;
+  /** Conteúdo dos "baldes" pedidos (mapas campo → valor só-escrita-uma-vez). */
+  buckets: Record<string, Record<string, string>>;
 }
 
+/**
+ * `prefix` separa jogos diferentes (ex.: "sumico" e "sumico-gps").
+ * Os baldes guardam valores que só se escrevem uma vez (capturas, fotografias do radar).
+ */
 export interface RoomStore {
   createMeta(code: string, meta: unknown): Promise<boolean>;
   setMeta(code: string, meta: unknown): Promise<void>;
-  read<M, P>(code: string, gameId: number): Promise<RoomSnapshot<M, P> | null>;
+  read<M, P>(code: string, buckets: string[]): Promise<RoomSnapshot<M, P> | null>;
   setPlayer(code: string, id: string, player: unknown): Promise<void>;
-  markCaught(code: string, gameId: number, hiderId: string, hunterId: string): Promise<void>;
+  setOnce(code: string, bucket: string, field: string, value: string): Promise<void>;
 }
-
-const metaKey = (code: string) => `sumico:${code}`;
-const playersKey = (code: string) => `sumico:${code}:p`;
-const caughtKey = (code: string, gameId: number) => `sumico:${code}:c:${gameId}`;
 
 // ---------------------------------------------------------------- memória
 
 interface MemRoom {
   meta: string;
   players: Map<string, string>;
-  caught: Map<number, Map<string, string>>;
+  buckets: Map<string, Map<string, string>>;
   touched: number;
 }
 
@@ -44,50 +45,55 @@ function sweep() {
   for (const [code, room] of rooms) if (room.touched < limit) rooms.delete(code);
 }
 
-const memoryStore: RoomStore = {
-  async createMeta(code, meta) {
+const memoryStore = (prefix: string): RoomStore => ({
+  async createMeta(rawCode, meta) {
     sweep();
+    const code = `${prefix}:${rawCode}`;
     if (rooms.has(code)) return false;
-    rooms.set(code, { meta: JSON.stringify(meta), players: new Map(), caught: new Map(), touched: Date.now() });
+    rooms.set(code, { meta: JSON.stringify(meta), players: new Map(), buckets: new Map(), touched: Date.now() });
     return true;
   },
   async setMeta(code, meta) {
-    const room = rooms.get(code);
+    const room = rooms.get(`${prefix}:${code}`);
     if (!room) return;
     room.meta = JSON.stringify(meta);
     room.touched = Date.now();
   },
-  async read<M, P>(code: string, gameId: number) {
-    const room = rooms.get(code);
+  async read<M, P>(code: string, buckets: string[]) {
+    const room = rooms.get(`${prefix}:${code}`);
     if (!room) return null;
     const players: Record<string, P> = {};
     for (const [id, json] of room.players) players[id] = JSON.parse(json) as P;
     return {
       meta: JSON.parse(room.meta) as M,
       players,
-      caught: Object.fromEntries(room.caught.get(gameId) ?? []),
+      buckets: Object.fromEntries(buckets.map((b) => [b, Object.fromEntries(room.buckets.get(b) ?? [])])),
     };
   },
   async setPlayer(code, id, player) {
-    const room = rooms.get(code);
+    const room = rooms.get(`${prefix}:${code}`);
     if (!room) return;
     room.players.set(id, JSON.stringify(player));
     room.touched = Date.now();
   },
-  async markCaught(code, gameId, hiderId, hunterId) {
-    const room = rooms.get(code);
+  async setOnce(code, bucket, field, value) {
+    const room = rooms.get(`${prefix}:${code}`);
     if (!room) return;
-    let map = room.caught.get(gameId);
-    if (!map) room.caught.set(gameId, (map = new Map()));
-    if (!map.has(hiderId)) map.set(hiderId, hunterId);
+    let map = room.buckets.get(bucket);
+    if (!map) room.buckets.set(bucket, (map = new Map()));
+    if (!map.has(field)) map.set(field, value);
   },
-};
+});
 
 // ---------------------------------------------------------------- Upstash Redis (REST)
 
 type Cmd = (string | number)[];
 
-function redisStore(url: string, token: string): RoomStore {
+function redisStore(url: string, token: string, prefix: string): RoomStore {
+  const metaKey = (code: string) => `${prefix}:${code}`;
+  const playersKey = (code: string) => `${prefix}:${code}:p`;
+  const bucketKey = (code: string, bucket: string) => `${prefix}:${code}:b:${bucket}`;
+
   async function pipeline(cmds: Cmd[]): Promise<unknown[]> {
     const res = await fetch(`${url.replace(/\/$/, "")}/pipeline`, {
       method: "POST",
@@ -118,16 +124,20 @@ function redisStore(url: string, token: string): RoomStore {
     async setMeta(code, meta) {
       await pipeline([["SET", metaKey(code), JSON.stringify(meta), "EX", TTL_SECONDS]]);
     },
-    async read<M, P>(code: string, gameId: number) {
-      const [meta, players, caught] = await pipeline([
+    async read<M, P>(code: string, buckets: string[]) {
+      const [meta, players, ...rest] = await pipeline([
         ["GET", metaKey(code)],
         ["HGETALL", playersKey(code)],
-        ["HGETALL", caughtKey(code, gameId)],
+        ...buckets.map((b) => ["HGETALL", bucketKey(code, b)]),
       ]);
       if (typeof meta !== "string") return null;
       const parsed: Record<string, P> = {};
       for (const [id, json] of Object.entries(pairs(players))) parsed[id] = JSON.parse(json) as P;
-      return { meta: JSON.parse(meta) as M, players: parsed, caught: pairs(caught) };
+      return {
+        meta: JSON.parse(meta) as M,
+        players: parsed,
+        buckets: Object.fromEntries(buckets.map((b, i) => [b, pairs(rest[i])])),
+      };
     },
     async setPlayer(code, id, player) {
       await pipeline([
@@ -135,17 +145,17 @@ function redisStore(url: string, token: string): RoomStore {
         ["EXPIRE", playersKey(code), TTL_SECONDS],
       ]);
     },
-    async markCaught(code, gameId, hiderId, hunterId) {
+    async setOnce(code, bucket, field, value) {
       await pipeline([
-        ["HSETNX", caughtKey(code, gameId), hiderId, hunterId],
-        ["EXPIRE", caughtKey(code, gameId), TTL_SECONDS],
+        ["HSETNX", bucketKey(code, bucket), field, value],
+        ["EXPIRE", bucketKey(code, bucket), TTL_SECONDS],
       ]);
     },
   };
 }
 
-export function getStore(): RoomStore {
+export function getStore(prefix = "sumico"): RoomStore {
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  return url && token ? redisStore(url, token) : memoryStore;
+  return url && token ? redisStore(url, token, prefix) : memoryStore(prefix);
 }

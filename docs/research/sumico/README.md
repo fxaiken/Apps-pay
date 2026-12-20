@@ -48,6 +48,17 @@ Sumiço é um jogo **original** do mesmo género, não uma cópia: nome, ícone,
   da integração Upstash da Vercel). Cada jogador só escreve no seu campo e as capturas usam `HSETNX`,
   por isso pedidos simultâneos não se apagam.
 
+## Sumiço GPS (app móvel, mundo real)
+Versão para jogar na rua com GPS verdadeiro: `mobile/` (React + Vite + Leaflet + Capacitor) e a API
+`/api/sumico-gps` (`src/lib/sumico-gps/`). Regras e instruções em `mobile/README.md`.
+
+- O servidor tira uma "fotografia" de cada radar (escrita uma só vez, `HSETNX`), por isso todos vêem o
+  mesmo radar e ninguém recebe posições que não deve.
+- Capturas validadas pela distância real (haversine) somada à precisão do GPS, com posições recentes.
+- O APK é compilado pelo GitHub Actions (`.github/workflows/android-apk.yml`) e publicado na release
+  `sumico-android`.
+- A API do GPS fica fora da senha opcional (`APP_PASSWORD`) porque é chamada pela app.
+
 ## Próximos passos possíveis
 Modo com GPS real do telemóvel (`navigator.geolocation.watchPosition`) sobre um mapa real, e WebSockets
 em vez de polling se o número de jogadores crescer.

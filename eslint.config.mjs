@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // app móvel (Vite + Capacitor) tem a sua própria configuração
+    "mobile/**",
   ]),
 ]);
 

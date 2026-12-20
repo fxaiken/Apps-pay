@@ -266,3 +266,4 @@ canvas.map { display: block; position: absolute; inset: 0; }
 .room-code { font-size: clamp(30px, 10.5vw, 46px); letter-spacing: 0.12em; white-space: nowrap; }
 .code-row { justify-content: space-between; }
 .code-row .btn { flex-shrink: 0; }
+.sheet .row .btn { font-size: 15px; padding: 0 12px; white-space: nowrap; }

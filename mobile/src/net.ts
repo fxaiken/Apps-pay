@@ -298,6 +298,10 @@ export async function request<T>(code: string, body: unknown, timeoutMs = 9000):
 
 // ------------------------------------------------------------------ anfitrião
 
+/** Contadores do anfitrião (para o teste automático e diagnóstico). */
+export const hostStats = { served: 0, lastAt: 0 };
+(globalThis as unknown as { __sumico?: typeof hostStats }).__sumico = hostStats;
+
 /** Começa a servir a sala `code`: responde aos pedidos dos outros jogadores com `handle`. */
 export async function host(code: string, handle: (body: unknown) => Promise<{ status: number; data: unknown }>) {
   const m = getMesh();
@@ -316,6 +320,8 @@ export async function host(code: string, handle: (body: unknown) => Promise<{ st
       if (answered.size > 300) answered.delete(answered.keys().next().value as string);
     }
     const r = await res;
+    hostStats.served++;
+    hostStats.lastAt = Date.now();
     m.publish(`${rc.topic}/r/${req.from}`, await seal(rc, { id: req.id, ...r } satisfies Reply));
   });
   return () => {

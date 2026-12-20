@@ -60,6 +60,8 @@ jobs:
       - name: Build for the iPhone simulator
         run: |
           set -o pipefail
+          # versão de teste: abre o diagnóstico da ligação sozinha (a .ipa final é compilada sem isto)
+          (cd mobile && VITE_AUTODIAG=1 npm run build && npx cap copy ios)
           xcodebuild -project "$PROJECT" -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO build > build-sim.log 2>&1 || {
@@ -87,19 +89,16 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl privacy "$UDID" grant location-always app.sumico.gps || true
           xcrun simctl location "$UDID" set 38.7223,-9.1393 || true
-          START=$(date "+%Y-%m-%d %H:%M:%S")
-          xcrun simctl launch "$UDID" app.sumico.gps
-          sleep 20
+          xcrun simctl launch --terminate-running-process --stdout="$PWD/ios-out/saida-app.txt" --stderr="$PWD/ios-out/erros-app.txt" "$UDID" app.sumico.gps
+          sleep 5
           xcrun simctl io "$UDID" screenshot ios-out/01-menu-iphone.png
-          xcrun simctl openurl "$UDID" "sumico://diagnostico"
           sleep 35
           xcrun simctl io "$UDID" screenshot ios-out/02-diagnostico-iphone.png
-          xcrun simctl spawn "$UDID" log show --start "$START" --style compact \
-            --predicate 'process == "App"' > ios-out/registo-app.txt 2>&1 || true
-          if pgrep -f "Debug-iphonesimulator/App.app/App" > /dev/null; then echo "OK a app continua aberta (sem crash)" | tee -a ios-out/relatorio.txt; else echo "FALHA a app fechou (crash?)" | tee -a ios-out/relatorio.txt; fi
+          if xcrun simctl spawn "$UDID" launchctl list | grep -q "app.sumico.gps"; then echo "OK a app continua aberta (sem crash)" | tee -a ios-out/relatorio.txt; else echo "FALHA a app fechou (crash?)" | tee -a ios-out/relatorio.txt; fi
+          cat ios-out/saida-app.txt ios-out/erros-app.txt > ios-out/registo-app.txt 2>/dev/null || true
           DIAG=$(grep -o 'SUMICO-DIAG {.*}' ios-out/registo-app.txt | tail -1 || true)
           echo "${DIAG:-FALHA sem linha SUMICO-DIAG no registo}" | tee -a ios-out/relatorio.txt
-          grep -E "ERROR|error|⚡️" ios-out/registo-app.txt | tail -30 >> ios-out/relatorio.txt || true
+          grep -E "ERROR|error|Error" ios-out/registo-app.txt | grep -v SUMICO-DIAG | tail -20 >> ios-out/relatorio.txt || true
           echo "$DIAG" | grep -q '"roundTripMs":[0-9]' && echo "OK o iPhone joga online (ida e volta pela internet)" | tee -a ios-out/relatorio.txt
           ! grep -q "^FALHA" ios-out/relatorio.txt && echo "$DIAG" | grep -q '"roundTripMs":[0-9]'
 
@@ -107,6 +106,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
+          (cd mobile && npm run build && npx cap copy ios)
           xcodebuild -project "$PROJECT" -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
@@ -131,6 +131,7 @@ jobs:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
+          (cd mobile && npm run build && npx cap copy ios)
           mkdir -p ~/private_keys
           KEY="$HOME/private_keys/AuthKey_$KEY_ID.p8"
           printf '%s\n' "$KEY_P8" > "$KEY"

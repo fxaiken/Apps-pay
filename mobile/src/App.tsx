@@ -47,6 +47,7 @@ export function OnlineGame({ onExit, onDiagnose, initialCode = "" }: { onExit: (
   const offsetRef = useRef(0);
   const lastSync = useRef(0);
   const inFlight = useRef(false);
+  const failures = useRef(0);
   const lastPing = useRef(0);
   const lastDanger = useRef(0);
   const lastPhase = useRef<string>("");
@@ -111,10 +112,12 @@ export function OnlineGame({ onExit, onDiagnose, initialCode = "" }: { onExit: (
 
       roomRef.current = res;
       setRoom(res);
+      failures.current = 0;
       setOffline(false);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 404)) reset(err.message);
-      else setOffline(true);
+      // um pedido perdido não é uma sala em baixo: só avisa à segunda falha seguida
+      else if (++failures.current >= 2) setOffline(true);
     } finally {
       inFlight.current = false;
     }
@@ -594,6 +597,13 @@ export function App() {
   const [mode, setMode] = useState<Mode>(() => (savedSession() ? "online" : "menu"));
   const [invite, setInvite] = useState("");
   const toMenu = () => setMode("menu");
+
+  // só nas compilações de teste (simulador de iPhone no GitHub): abre o diagnóstico sozinho
+  useEffect(() => {
+    if (import.meta.env.VITE_AUTODIAG !== "1") return;
+    const t = setTimeout(() => setMode("diagnostico"), 6000);
+    return () => clearTimeout(t);
+  }, []);
 
   // links: convites e diagnóstico (abrem a app no sítio certo)
   useEffect(() => {

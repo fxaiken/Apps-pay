@@ -170,15 +170,23 @@ try {
   await device.shell("input keyevent 26");
   say("ecrã do telemóvel desligado");
   const before = await hud(other);
-  await sleep(30_000);
+  const servedBefore = await page.evaluate(() => globalThis.__sumico?.served ?? 0).catch(() => -1);
+  const samples = [];
+  for (let i = 0; i < 10; i++) {
+    await sleep(3000);
+    samples.push(!(await hud(other)).includes("Sem ligação"));
+  }
   const during = await hud(other);
   say(`browser com o ecrã do anfitrião desligado: ${during}`);
-  check(!during.includes("Sem ligação"), "a sala continua a responder com o ecrã do anfitrião desligado");
+  say(`amostras (3 s) com ligação: ${samples.map((x) => (x ? "✓" : "✗")).join("")}`);
+  check(samples.filter((x) => !x).length <= 1 && samples.at(-1), "a sala continua a responder com o ecrã do anfitrião desligado");
   check(before !== during, "o relógio do jogo continuou a andar");
   await device.shell("input keyevent 224"); // acordar
   await device.shell("wm dismiss-keyguard").catch(() => {});
   await sleep(2000);
   await ensure();
+  const st = await page.evaluate(() => globalThis.__sumico).catch(() => null);
+  say(`o anfitrião respondeu a ${st ? st.served - servedBefore : "?"} pedidos enquanto o ecrã esteve desligado`);
 
   // ---- o Android mata a app do anfitrião: ao reabrir, a sala tem de retomar
   await device.shell(`am force-stop ${PKG}`);

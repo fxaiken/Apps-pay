@@ -259,3 +259,10 @@ canvas.map { display: block; position: absolute; inset: 0; }
 .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1001; }
 .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall 2.8s linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* mapa claro (OSM/Esri) passado a nocturno */
+.tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.92) saturate(0.6); }
+.leaflet-container { background: #10131f; }
+.room-code { font-size: clamp(30px, 10.5vw, 46px); letter-spacing: 0.12em; white-space: nowrap; }
+.code-row { justify-content: space-between; }
+.code-row .btn { flex-shrink: 0; }

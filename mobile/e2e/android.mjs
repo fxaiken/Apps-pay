@@ -26,7 +26,7 @@ const say = (m) => {
   log.push(line);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (cmd) => execSync(`adb ${cmd}`, { encoding: "utf8" }).trim();
+const adb = (cmd) => execSync(`adb ${cmd}`, { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 }).trim();
 
 // ---------------------------------------------------------------- servidor estático (jogador 2)
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
@@ -167,6 +167,9 @@ try {
   const pinsOther = await other.locator(".pin").allInnerTexts();
   say(`marcas no telemóvel: ${JSON.stringify(pinsPhone)} | no browser: ${JSON.stringify(pinsOther)}`);
   check(pinsPhone.length > 0 && pinsOther.length > 0, "o radar mostrou o outro jogador nos dois lados");
+  const tiles = await page.evaluate(() => [...document.querySelectorAll(".tiles-dark img.leaflet-tile-loaded")].map((i) => new URL(i.src).host));
+  say(`mosaicos do mapa carregados no telemóvel: ${tiles.length} (${[...new Set(tiles)].join(", ") || "nenhum"})`);
+  check(tiles.length > 0, "o mapa das ruas carregou no telemóvel");
 
   // ---- juntar os dois e apanhar
   setGps(38.72231, -9.13931);
@@ -189,13 +192,13 @@ try {
   clearInterval(gpsTimer);
   try {
     const crash = adb(`logcat -d -b crash`);
-    const fatal = adb(`logcat -d`).split("\n").filter((l) => /FATAL EXCEPTION|AndroidRuntime: |Process: app\.sumico/.test(l));
+    const fatal = adb(`logcat -d '*:E'`).split("\n").filter((l) => /FATAL EXCEPTION|AndroidRuntime: |Process: app\.sumico/.test(l));
     writeFileSync(join(OUT, "logcat-crash.txt"), `${crash}\n----\n${fatal.join("\n")}`);
     if (crash.includes(PKG) || fatal.some((l) => l.includes(PKG))) {
       say("CRASH da app no logcat:\n" + fatal.slice(0, 30).join("\n"));
       failed ??= new Error("a app crashou");
     } else say("OK sem crashes da app no logcat");
-    writeFileSync(join(OUT, "logcat-sumico.txt"), adb(`logcat -d`).split("\n").filter((l) => /sumico|Capacitor|chromium|Console/i.test(l)).slice(-400).join("\n"));
+    writeFileSync(join(OUT, "logcat-sumico.txt"), adb(`logcat -d -t 20000`).split("\n").filter((l) => /sumico|Capacitor|chromium|Console/i.test(l)).slice(-400).join("\n"));
   } catch (e) {
     say(`logcat: ${e.message}`);
   }

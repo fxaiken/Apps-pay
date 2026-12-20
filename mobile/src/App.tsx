@@ -562,7 +562,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
               </button>
               {isHost && (
                 <button type="button" className="btn primary" disabled={busy || online.length < 2 || !fix} onClick={start}>
-                  Nova ronda aqui
+                  Nova ronda
                 </button>
               )}
             </div>

@@ -63,20 +63,42 @@ export function GameMap({ center, zoneRadius, me, myRole, seen, recenter }: Prop
     }) as new (o: L.GridLayerOptions) => L.GridLayer;
     const grid = new Grid({ zIndex: 0, maxZoom: 20 });
     grid.addTo(m);
+    // Mapas sem chave: OpenStreetMap; se falhar, Esri. Escurecidos por CSS (classe "tiles-dark").
+    const providers = [
+      {
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        opts: { maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
+      },
+      {
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        opts: { maxNativeZoom: 19, attribution: "Mapa &copy; Esri, OpenStreetMap" },
+      },
+    ];
+    let current = 0;
     let errors = 0;
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      maxZoom: 20,
-      subdomains: "abcd",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-    })
-      .on("tileerror", () => {
-        if (++errors >= 4) setNoTiles(true);
-      })
-      .on("tileload", () => {
-        errors = 0;
-        setNoTiles(false);
-      })
-      .addTo(m);
+    let loaded = 0;
+    const useProvider = (i: number): L.TileLayer => {
+      const p = providers[i];
+      const layer = L.tileLayer(p.url, { ...p.opts, maxZoom: 20, className: "tiles-dark", crossOrigin: false })
+        .on("tileerror", () => {
+          errors++;
+          // nenhum mosaico deste fornecedor carregou: passa ao seguinte
+          if (loaded === 0 && errors >= 4 && current < providers.length - 1) {
+            m.removeLayer(layer);
+            current++;
+            errors = 0;
+            useProvider(current);
+          } else if (errors >= 4 && loaded === 0) setNoTiles(true);
+        })
+        .on("tileload", () => {
+          loaded++;
+          errors = 0;
+          setNoTiles(false);
+        })
+        .addTo(m);
+      return layer;
+    };
+    useProvider(0);
     L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(m);
     m.on("dragstart", () => (following.current = false));
     layers.current = L.layerGroup().addTo(m);

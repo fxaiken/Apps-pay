@@ -154,8 +154,35 @@ function redisStore(url: string, token: string, prefix: string): RoomStore {
   };
 }
 
+/**
+ * Cópia das salas em memória, para a app móvel guardar a sala que o telemóvel do anfitrião
+ * está a servir (sobrevive a o Android fechar a app em segundo plano).
+ */
+export function exportMemoryRooms(): string {
+  return JSON.stringify(
+    [...rooms].map(([code, r]) => [
+      code,
+      { meta: r.meta, touched: r.touched, players: [...r.players], buckets: [...r.buckets].map(([k, v]) => [k, [...v]]) },
+    ]),
+  );
+}
+
+export function importMemoryRooms(json: string) {
+  const list = JSON.parse(json) as [string, { meta: string; touched: number; players: [string, string][]; buckets: [string, [string, string][]][] }][];
+  for (const [code, r] of list) {
+    rooms.set(code, {
+      meta: r.meta,
+      touched: r.touched,
+      players: new Map(r.players),
+      buckets: new Map(r.buckets.map(([k, v]) => [k, new Map(v)])),
+    });
+  }
+}
+
 export function getStore(prefix = "sumico"): RoomStore {
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  // no telemóvel (app móvel) não há `process`: fica sempre em memória
+  const env: Record<string, string | undefined> = typeof process === "undefined" ? {} : process.env;
+  const url = env.UPSTASH_REDIS_REST_URL ?? env.KV_REST_API_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN ?? env.KV_REST_API_TOKEN;
   return url && token ? redisStore(url, token, prefix) : memoryStore(prefix);
 }

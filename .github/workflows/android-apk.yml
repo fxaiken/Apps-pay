@@ -87,14 +87,77 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SERVER: ${{ vars.SUMICO_SERVER_URL }}
         run: |
-          NOTES="APK de teste do Sumiço (build ${{ github.run_number }}, ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}).
+          NOTES="APK do Sumiço (build ${{ github.run_number }}, ${GITHUB_SHA::7}, branch ${GITHUB_REF_NAME}).
 
           Abre esta página no telemóvel Android, descarrega **sumico.apk** e instala (permite \"instalar apps desconhecidas\" quando o Android pedir).
 
-          Servidor configurado: ${SERVER:-nenhum — define-o na app, no ecrã inicial}."
+          Jogar online não precisa de servidor: o telemóvel de quem cria a sala faz de árbitro. Os resultados do teste automático no emulador estão na release **sumico-teste**."
           if ! gh release view sumico-android > /dev/null 2>&1; then
             gh release create sumico-android --title "Sumiço — APK Android" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           else
             gh release edit sumico-android --notes "$NOTES"
           fi
           gh release upload sumico-android sumico.apk --clobber
+
+  # Teste a sério: o APK no emulador Android cria uma sala online e um browser entra pela internet.
+  e2e:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: sumico-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Prepare second player (web build + Playwright)
+        run: |
+          cd mobile && npm ci && npm run build
+          cd e2e && npm install && npx playwright install --with-deps chromium
+
+      - name: Run on Android emulator
+        id: run
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: APK=sumico.apk DIST=mobile/dist node mobile/e2e/android.mjs
+
+      - name: Publish test results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p e2e-out
+          if [ -f e2e-out/relatorio.txt ]; then
+            msg=$(sed 's/%/%25/g' e2e-out/relatorio.txt | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=Teste no emulador (${{ steps.run.outcome }})::$msg"
+          fi
+          if ! gh release view sumico-teste > /dev/null 2>&1; then
+            gh release create sumico-teste --title "Sumiço — teste no emulador" --notes "Capturas e registos do último teste automático." --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release edit sumico-teste --notes "Teste ${{ steps.run.outcome }} — build ${{ github.run_number }} (${GITHUB_SHA::7})."
+          for f in $(gh release view sumico-teste --json assets --jq '.assets[].name'); do gh release delete-asset sumico-teste "$f" -y; done
+          ls e2e-out
+          gh release upload sumico-teste e2e-out/* --clobber || true
+          test "${{ steps.run.outcome }}" = "success"

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createGame, HEAD_START, step, type Difficulty, type GameState, type Vec } from "@game/engine";
 import { drawScene, type Scene, type Stick } from "@game/render";
 import { vibrate } from "./location";
-import { fmt } from "./logo";
+import { Hider, Hunter } from "./characters";
+import { Confetti, fmt } from "./logo";
 
 const BEST_KEY = "sumico-cidade-recorde";
 const DIFFS: { id: Difficulty; label: string; desc: string }[] = [
@@ -211,8 +212,9 @@ export function CityGame({ onExit }: { onExit: () => void }) {
       )}
       {result && (
         <div className="overlay">
-          <div className="sheet">
-            <div className="emoji">{result.status === "venceu" ? "🏆" : result.status === "apanhado" ? "🚨" : "🪫"}</div>
+          {result.status === "venceu" && <Confetti />}
+          <div className={`sheet ${result.status === "venceu" ? "win" : ""}`}>
+            {result.status === "venceu" ? <Hider className="char" size={110} /> : <Hunter className="char" size={110} />}
             <h2>{result.status === "venceu" ? "Sumiste com sucesso!" : result.status === "apanhado" ? "Apanhado!" : "Ficaste sem energia"}</h2>
             <div className="stats">
               <div>

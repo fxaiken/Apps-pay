@@ -1,0 +1,9 @@
+{
+  "name": "sumico-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Teste no emulador Android (GitHub Actions): a app cria a sala, um browser entra pela internet.",
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}

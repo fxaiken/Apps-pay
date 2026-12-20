@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { distance, gpsPingTime, type GpsFix } from "@shared/protocol";
 import { GameMap } from "./game-map";
 import { alertUser, openLocationSettings, watchLocation, type LocationError } from "./location";
-import { Choice, fmt, meters } from "./logo";
+import { Hider, Hunter } from "./characters";
+import { Choice, Confetti, fmt, meters } from "./logo";
 import {
   applySoloDisguise,
   asGps,
@@ -260,8 +261,9 @@ export function SoloGame({ onExit }: { onExit: () => void }) {
 
       {s.status !== "jogo" && (
         <div className="overlay">
-          <div className="sheet">
-            <div className="emoji">{s.status === "venceu" ? "🏆" : "🚨"}</div>
+          {s.status === "venceu" && <Confetti />}
+          <div className={`sheet ${s.status === "venceu" ? "win" : ""}`}>
+            {s.status === "venceu" ? <Hider className="char" size={110} /> : <Hunter className="char" size={110} />}
             <h2>{s.status === "venceu" ? "Escapaste aos drones!" : "Um drone apanhou-te!"}</h2>
             <p className="muted">Aguentaste {fmt((s.endedAt - s.startAt) / 1000)}.</p>
             <div className="stats">

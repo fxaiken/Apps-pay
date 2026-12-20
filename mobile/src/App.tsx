@@ -9,20 +9,21 @@ import {
   gpsPingTime,
   gpsZoneRadius,
   type GpsFix,
-  type GpsSession,
   type GpsSettings,
   type GpsSyncResponse,
 } from "@shared/protocol";
-import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveName, saveSession, setServer } from "./api";
+import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveName, saveSession, setServer, type Session } from "./api";
+import { cleanCode, CODE_LENGTH } from "./net";
 import { CityGame } from "./city-game";
 import { GameMap } from "./game-map";
 import { alertUser, openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
-import { Choice, fmt, Logo, meters } from "./logo";
+import { Avatar, Hider, Hunter, RadarSweep } from "./characters";
+import { Choice, Confetti, fmt, Logo, meters } from "./logo";
 import { SoloGame } from "./solo-game";
 
 /** Modo online: partidas com amigos na rua, por código de sala, através do servidor. */
 export function OnlineGame({ onExit }: { onExit: () => void }) {
-  const [session, setSession] = useState<GpsSession | null>(savedSession);
+  const [session, setSession] = useState<Session | null>(savedSession);
   const [room, setRoom] = useState<GpsSyncResponse | null>(null);
   const [fix, setFix] = useState<GpsFix | null>(null);
   const [gpsError, setGpsError] = useState<LocationError | null>(null);
@@ -37,6 +38,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
   const [offline, setOffline] = useState(false);
   const [editServer, setEditServer] = useState(false);
   const [serverInput, setServerInput] = useState(getServer);
+  const [reveal, setReveal] = useState<"cacador" | "fugitivo" | null>(null);
 
   const fixRef = useRef<GpsFix | null>(null);
   const gpsErrorRef = useRef<LocationError | null>(null);
@@ -97,6 +99,10 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
       }
       if (lastPhase.current === "jogo" && res.phase === "fim") alertUser("Fim da partida", "Abre o Sumiço para ver o resultado.", 800);
       if (lastPhase.current !== "jogo" && res.phase === "jogo") {
+        if (res.me.role === "cacador" || res.me.role === "fugitivo") {
+          setReveal(res.me.role);
+          setTimeout(() => setReveal(null), 6000);
+        }
         alertUser("A partida começou!", res.me.role === "cacador" ? "Espera o fim do tempo para esconder e vai à caça." : "Esconde-te depressa!", 300);
         lastPing.current = res.ping || 0.5;
       }
@@ -187,8 +193,8 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
       saveName(name.trim());
       const s =
         action === "criar"
-          ? await api<GpsSession>({ action, name })
-          : await api<GpsSession>({ action, name, code: code.trim().toUpperCase() });
+          ? await api<Session>({ action, name })
+          : await api<Session>({ action, name, code });
       saveSession(s);
       setSession(s);
     });
@@ -204,7 +210,9 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
 
   const leave = () => {
     if (!session) return;
-    if (roomRef.current?.phase === "jogo" && !window.confirm("Sair da partida a meio?")) return;
+    if (session.host && (roomRef.current?.players.length ?? 0) > 1) {
+      if (!window.confirm("Criaste esta sala: o teu telemóvel é o árbitro. Se saíres, a sala fecha para todos. Sair?")) return;
+    } else if (roomRef.current?.phase === "jogo" && !window.confirm("Sair da partida a meio?")) return;
     api({ action: "sair", ...session }).catch(() => {});
     reset();
   };
@@ -236,8 +244,8 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
   };
 
   const share = async () => {
-    if (!room) return;
-    const text = `Joga Sumiço comigo! Código da sala: ${room.code}`;
+    if (!session) return;
+    const text = `Joga Sumiço comigo! Abre a app, carrega em "Jogar com amigos" e entra com o código: ${session.code}`;
     try {
       await Share.share({ title: "Sumiço", text, dialogTitle: "Convidar amigos" });
     } catch {
@@ -293,12 +301,12 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
           <input
             className="input code"
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))}
+            onChange={(e) => setCode(cleanCode(e.target.value))}
             placeholder="CÓDIGO"
             autoCapitalize="characters"
             aria-label="Código da sala"
           />
-          <button type="button" className="btn outline" disabled={busy || !name.trim() || code.length !== 4} onClick={() => enter("entrar")}>
+          <button type="button" className="btn outline" disabled={busy || !name.trim() || code.length !== CODE_LENGTH} onClick={() => enter("entrar")}>
             Entrar
           </button>
         </div>
@@ -338,10 +346,15 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
             </div>
           ) : (
             <button type="button" className="link" onClick={() => setEditServer(true)}>
-              Servidor: {getServer() || "não configurado"} ✎
+              {getServer() ? `Servidor próprio: ${getServer()}` : "Ligação directa entre telemóveis (sem servidor)"} ✎
             </button>
           )}
-          {defaultServer && editServer && <p className="muted tiny">Deixa vazio para usar o servidor por omissão.</p>}
+          {editServer && (
+            <p className="muted tiny">
+              Opcional. Deixa vazio para jogar sem servidor: o telemóvel de quem cria a sala faz de árbitro.
+              {defaultServer && " (Vazio = servidor por omissão desta versão.)"}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -351,7 +364,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
     return (
       <div className="screen center">
         <Logo />
-        <p className="muted">{offline ? "Sem ligação ao servidor. A tentar outra vez…" : "A ligar à sala…"}</p>
+        <p className="muted">{offline ? "Sem resposta da sala (o telemóvel de quem a criou tem de ter a app aberta e internet). A tentar outra vez…" : "A ligar à sala…"}</p>
         <button type="button" className="btn outline" onClick={() => reset()}>
           Cancelar
         </button>
@@ -370,7 +383,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
         </button>
         <div className="muted">Código da sala</div>
         <div className="row code-row">
-          <div className="room-code">{room.code}</div>
+          <div className="room-code">{session.code}</div>
           <button type="button" className="btn outline small" onClick={share}>
             Convidar
           </button>
@@ -383,7 +396,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
         <ul className="players">
           {online.map((p) => (
             <li key={p.id}>
-              <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
+              <Avatar name={p.name} />
               <span className="grow">
                 {p.name}
                 {p.id === session.id && <span className="muted"> (tu)</span>}
@@ -457,7 +470,7 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
           {banner && <div className="chip light">{banner}</div>}
           {toastText && <div className="chip hot">{toastText}</div>}
           {room.danger !== null && role === "fugitivo" && alive && <div className="chip hot pulse">⚠ Caçador a ~{room.danger} m!</div>}
-          {offline && <div className="chip warn">Sem ligação — a tentar…</div>}
+          {offline && <div className="chip warn">Sem ligação à sala — a tentar…</div>}
           {gpsError && <div className="chip warn">GPS indisponível</div>}
         </div>
         <div className="card right">
@@ -502,10 +515,25 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
         </div>
       )}
 
+      {reveal && room.phase === "jogo" && (
+        <button type="button" className={`reveal ${reveal}`} onClick={() => setReveal(null)}>
+          <span className="kicker">A partida começou · tu és</span>
+          {reveal === "cacador" ? <Hunter className="char" size={170} /> : <Hider className="char" size={170} />}
+          <span className="role">{reveal === "cacador" ? "CAÇADOR" : "FUGITIVO"}</span>
+          <p>
+            {reveal === "cacador"
+              ? `Fecha os olhos e conta: sais daqui a ${s.hideTime} min. Depois usa o radar e apanha-os!`
+              : `Tens ${s.hideTime} min para te esconderes antes de os caçadores saírem. Corre!`}
+          </p>
+          <span className="tap">Toca para continuar</span>
+        </button>
+      )}
+
       {room.phase === "fim" && (
         <div className="overlay">
-          <div className="sheet">
-            <div className="emoji">{room.winner === "fugitivos" ? "🏃" : "🚨"}</div>
+          {((room.winner === "fugitivos" && role === "fugitivo") || (room.winner !== "fugitivos" && role === "cacador")) && <Confetti />}
+          <div className={`sheet ${(room.winner === "fugitivos") === (role === "fugitivo") ? "win" : ""}`}>
+            {room.winner === "fugitivos" ? <Hider className="char" size={110} /> : <Hunter className="char" size={110} />}
             <h2>{room.winner === "fugitivos" ? "Os fugitivos ganharam!" : "Os caçadores ganharam!"}</h2>
             <ul className="players">
               {[...room.players]
@@ -532,14 +560,13 @@ export function OnlineGame({ onExit }: { onExit: () => void }) {
               <button type="button" className="btn outline" onClick={leave}>
                 Sair
               </button>
-              {isHost ? (
+              {isHost && (
                 <button type="button" className="btn primary" disabled={busy || online.length < 2 || !fix} onClick={start}>
                   Nova ronda aqui
                 </button>
-              ) : (
-                <span className="muted tiny grow center-text">À espera do anfitrião…</span>
               )}
             </div>
+            {!isHost && <p className="muted tiny center-text">À espera de que o anfitrião comece outra ronda…</p>}
             {error && <p className="error">{error}</p>}
           </div>
         </div>
@@ -558,21 +585,24 @@ export function App() {
   if (mode === "cidade") return <CityGame onExit={toMenu} />;
   return (
     <div className="screen">
-      <div className="hero">
-        <Logo />
-        <h1>Sumiço</h1>
-        <p className="muted">Esconde-esconde a sério, na rua, com GPS.</p>
+      <div className="hero-stage">
+        <RadarSweep size={220} />
+        <Hider className="char left" size={96} />
+        <Logo className="logo" size={92} />
+        <Hunter className="char right" size={104} />
       </div>
+      <h1 className="title">Sumiço</h1>
+      <p className="tagline">Esconde-esconde a sério, na rua, com GPS.</p>
       <div className="modes">
-        <button type="button" className="mode" onClick={() => setMode("online")}>
+        <button type="button" className="mode featured" onClick={() => setMode("online")}>
           <span className="icon">👥</span>
           <span>
             <b>Jogar com amigos</b>
-            <span className="muted tiny">Cria uma sala, partilha o código e joguem na rua: fugitivos contra caçadores.</span>
+            <span className="muted tiny">Cria uma sala, partilha o código e joguem na rua: fugitivos contra caçadores. Sem contas nem servidores.</span>
             <span className="tag">Online · GPS</span>
           </span>
         </button>
-        <button type="button" className="mode" onClick={() => setMode("solo")}>
+        <button type="button" className="mode solo" onClick={() => setMode("solo")}>
           <span className="icon">🛸</span>
           <span>
             <b>Treino com drones</b>
@@ -580,7 +610,7 @@ export function App() {
             <span className="tag off">Offline · GPS</span>
           </span>
         </button>
-        <button type="button" className="mode" onClick={() => setMode("cidade")}>
+        <button type="button" className="mode city" onClick={() => setMode("cidade")}>
           <span className="icon">🏙️</span>
           <span>
             <b>Jogo rápido na cidade</b>

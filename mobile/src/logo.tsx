@@ -1,6 +1,6 @@
-export function Logo({ size = 88 }: { size?: number }) {
+export function Logo({ size = 88, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
+    <svg className={className} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
       <defs>
         <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#7c4dff" />
@@ -51,6 +51,27 @@ export function Choice<T extends number>({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+const CONFETTI_COLORS = ["#ffc83d", "#3dd6ff", "#ff3d6e", "#8f6bff", "#43e97b", "#fff"];
+
+/** Confetis para quem ganha (posições determinísticas: nada de aleatório durante o render). */
+export function Confetti({ count = 46 }: { count?: number }) {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+            animationDelay: `${((i * 53) % 100) / 60}s`,
+            animationDuration: `${2.2 + ((i * 29) % 10) / 8}s`,
+          }}
+        />
+      ))}
     </div>
   );
 }

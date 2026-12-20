@@ -36,22 +36,25 @@ O APK é assinado com uma chave de *debug* fixa (`android/app/sumico-debug.keyst
 para que cada versão nova se instale por cima da anterior. **Não serve para a Play Store** — para isso
 cria uma chave de release e guarda-a como segredo, nunca no repositório.
 
-## Servidor (só para o modo online)
-O mais simples é o Render, num clique (plano gratuito, salas em memória):
+## Online sem servidor
+Não é preciso configurar nada. O telemóvel de quem **cria a sala** faz de árbitro: corre a mesma
+lógica do servidor web (`src/lib/sumico-gps/rooms.ts`, via `src/local-server.ts`). Os outros telemóveis
+falam com ele pela internet através de brokers MQTT públicos e gratuitos (`src/net.ts`), quatro ao mesmo
+tempo para a partida não depender de um só.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/fxaiken/Apps-pay)
+- O código da sala tem 6 caracteres. As mensagens vão cifradas (AES-GCM) com uma chave tirada do
+  código, e o tópico é um resumo do código: quem espreitar o broker não vê posições nem nomes.
+- Se o anfitrião fechar a app, a sala é guardada no telemóvel e retoma quando ele a abrir.
+- Se o anfitrião **sair** da sala, ela fecha para todos.
 
-Usa o `render.yaml` da raiz (Docker). O endereço fica `https://sumico-xxxx.onrender.com`. No plano gratuito
-o servidor adormece após 15 min sem uso; o primeiro pedido acorda-o em ~1 min.
+Servidor próprio (opcional): em "Ligação ✎", no ecrã de entrada, podes pôr o endereço de um site com
+este projeto (Render: `render.yaml`; Vercel + Upstash). Aí a sala vive no servidor em vez de no telemóvel.
 
-Alternativa: Vercel + Redis Upstash (Marketplace da Vercel), ver `docs/research/sumico/README.md`.
-
-A app precisa do endereço do site onde está o projeto Next.js (ex.: `https://o-teu-site.vercel.app`):
-- **na compilação**: variável do repositório `SUMICO_SERVER_URL` (Settings → Secrets and variables →
-  Actions → Variables) — fica como valor por omissão em todos os APKs seguintes;
-- **na app**: no ecrã inicial, em baixo, "Servidor ✎".
-
-Na Vercel, liga um Redis (Upstash) — ver `docs/research/sumico/README.md`.
+## Teste automático no emulador
+A cada alteração, o GitHub Actions instala o APK num emulador Android. A app cria uma sala e um
+segundo jogador, num browser, entra pela internet. Joga-se uma partida inteira, incluindo o ecrã do
+anfitrião desligado durante 30 s, e no fim procura-se crashes no registo do Android
+(`e2e/android.mjs`). As capturas ficam na release **sumico-teste**.
 
 ## Desenvolvimento
 ```bash

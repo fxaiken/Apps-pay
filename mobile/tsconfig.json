@@ -12,8 +12,9 @@
     "types": ["vite/client"],
     "paths": {
       "@shared/protocol": ["../src/lib/sumico-gps/protocol.ts"],
-      "@game/*": ["../src/components/sumico/*"]
+      "@game/*": ["../src/components/sumico/*"],
+      "@/*": ["../src/*"]
     }
   },
-  "include": ["src", "../src/lib/sumico-gps/protocol.ts", "../src/components/sumico/engine.ts", "../src/components/sumico/render.ts"]
+  "include": ["src", "../src/lib/sumico-gps/protocol.ts", "../src/components/sumico/engine.ts", "../src/components/sumico/render.ts", "../src/lib/sumico-gps/rooms.ts", "../src/lib/sumico/store.ts"]
 }

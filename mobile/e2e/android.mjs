@@ -219,7 +219,13 @@ try {
   await hunterPage.waitForSelector('button.btn.danger:has-text("Apanhar")', { timeout: 40_000 });
   check(true, "o caçador vê o botão Apanhar");
   await shot("05-apanhar");
-  await hunterPage.click('button.btn.danger:has-text("Apanhar")');
+  // como uma pessoa: se a captura for recusada (ex.: "GPS desactualizado"), tenta outra vez
+  for (let t = 0; t < 6 && !(await other.locator(".overlay .sheet").count()); t++) {
+    await hunterPage.click('button.btn.danger:has-text("Apanhar")', { timeout: 10_000 }).catch(() => {});
+    await sleep(5000);
+    const err = await hunterPage.locator(".error").allInnerTexts().catch(() => []);
+    if (err.length) say(`captura recusada: ${err.join(" ")} — a tentar outra vez`);
+  }
   await other.waitForSelector(".overlay .sheet", { timeout: 20_000 });
   await ensure();
   await page.waitForSelector(".overlay .sheet", { timeout: 20_000 });

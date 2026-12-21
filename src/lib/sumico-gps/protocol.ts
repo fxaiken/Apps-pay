@@ -35,6 +35,11 @@ export const GPS = {
   catchMax: 60,
   /** Posições mais velhas do que isto não servem para apanhar. */
   freshMs: 30_000,
+  /**
+   * O alvo pode ter uma posição mais velha: quem está parado (escondido, telemóvel no bolso) quase não
+   * gera actualizações do GPS, mas a última posição continua certa.
+   */
+  targetFreshMs: 90_000,
   /** Margem de erro do radar (metros). */
   pingNoise: 60,
   /** Raio final da zona em fracção do inicial. */

@@ -254,7 +254,7 @@ export async function catchPlayer(rawCode: unknown, id: unknown, token: unknown,
   if (elapsed < meta.settings.hideTime * 60) throw new GpsRoomError("Ainda estás no tempo de espera.");
   const other = typeof target === "string" ? players[target] : undefined;
   if (!other || meta.roles[other.id] !== "fugitivo" || caught[other.id]) throw new GpsRoomError("Esse jogador não pode ser apanhado.");
-  if (now - me.posAt > GPS.freshMs || now - other.posAt > GPS.freshMs)
+  if (now - me.posAt > GPS.freshMs || now - other.posAt > GPS.targetFreshMs)
     throw new GpsRoomError("GPS desactualizado. Espera uns segundos e tenta outra vez.", 409);
   const d = distance(me, other);
   if (d > catchRange(me, other)) throw new GpsRoomError(`Ainda estás a ${Math.round(d)} m. Aproxima-te mais.`, 409);

@@ -29,7 +29,18 @@ try {
     return p;
   };
   const a = await mk("iPhone 13", 38.7223);
-  const res = await a.goto(URL);
+  // O raw.githack.com mostra antes uma página "One more step" com um botão "Open the page".
+  const open = async (p) => {
+    const res = await p.goto(URL);
+    const gate = p.getByText("Open the page");
+    if (await gate.isVisible({ timeout: 4000 }).catch(() => false)) {
+      say("página intermédia do githack: a carregar em \"Open the page\"");
+      await p.screenshot({ path: `${OUT}/web-0-githack.png` });
+      await gate.click();
+    }
+    return res;
+  };
+  const res = await open(a);
   check(res?.ok() && (res.headers()["content-type"] ?? "").includes("text/html"), `página servida como HTML (${res?.status()} ${res?.headers()["content-type"]})`);
   await a.waitForSelector(".modes", { timeout: 30_000 });
   await a.waitForTimeout(2000);
@@ -50,7 +61,7 @@ try {
   await a.waitForSelector(".room-code", { timeout: 30_000 });
   const code = (await a.locator(".room-code").innerText()).trim();
   const c = await mk("Pixel 7", 38.7226);
-  await c.goto(URL);
+  await open(c);
   await c.click("text=Jogar com amigos");
   await c.fill("#nome", "Android");
   await c.fill('[aria-label="Código da sala"]', code);

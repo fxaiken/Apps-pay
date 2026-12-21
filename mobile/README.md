@@ -64,6 +64,19 @@ VITE_SERVER_URL=http://localhost:3000 npm run dev   # no browser, com o GPS do b
 npx cap sync android && npx cap open android        # Android Studio (Node 24+)
 ```
 
+## Versão web
+A app também corre no browser, sem instalar nada:
+**https://raw.githack.com/fxaiken/Apps-pay/claude/admiring-euler-2yf8pw/sumico-web/index.html**
+(quando o código passar para o `master`, troca `claude/admiring-euler-2yf8pw` por `master` no link).
+
+- A pasta `sumico-web/` é a app compilada (`cd mobile && npm run build:web`); o raw.githack.com serve-a
+  directamente deste repositório público. O workflow `web.yml` confirma que está actualizada e testa a
+  versão publicada: ligação online e uma sala com dois browsers.
+- Joga online com quem tem a app Android ou iPhone (é o mesmo jogo, a mesma ligação).
+- Instala-se no ecrã principal e abre sem internet (modos offline).
+- Limite do browser: o GPS pára com o ecrã desligado, por isso a app mantém o ecrã ligado na partida.
+- Alternativa oficial: GitHub Pages (`pages.yml`), depois de o activar em Settings → Pages.
+
 ## iPhone
 Não há loja de apps grátis para iPhone: a Apple só deixa publicar na App Store com a conta
 **Apple Developer (99 USD/ano)**, mesmo para apps gratuitas. Há três caminhos, do mais barato ao oficial:

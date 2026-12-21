@@ -11,8 +11,12 @@ function serviceWorker(): Plugin {
     name: "sumico-sw",
     apply: "build",
     generateBundle(_, bundle) {
-      const files = ["./", ...Object.keys(bundle).map((f) => `./${f}`), "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
-      const version = Date.now().toString(36);
+      const names = Object.keys(bundle).sort();
+      const files = ["./", "./index.html", ...names.map((f) => `./${f}`), "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+      // versão = resumo dos nomes (que já levam o hash do conteúdo): igual em compilações iguais
+      let h = 0;
+      for (const c of names.join("|")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      const version = h.toString(36);
       const source = `const CACHE = "sumico-${version}";
 const FILES = ${JSON.stringify(files)};
 self.addEventListener("install", (e) => {
@@ -26,7 +30,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // mapas e brokers: sempre pela rede
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((hit) =>
-      hit || fetch(e.request).catch(() => (e.request.mode === "navigate" ? caches.match("./", { ignoreVary: true }) : Response.error())),
+      hit || fetch(e.request).catch(() => (e.request.mode === "navigate" ? caches.match("./index.html", { ignoreVary: true }) : Response.error())),
     ),
   );
 });

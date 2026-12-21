@@ -269,3 +269,9 @@ canvas.map { display: block; position: absolute; inset: 0; }
 .sheet .row .btn { font-size: 15px; padding: 0 12px; white-space: nowrap; }
 .diag-link { display: block; margin: 14px auto 0; }
 .stats.diag b { font-size: 17px; }
+.install-hint { position: relative; margin: 0 0 14px; padding: 12px 40px 12px 14px; border-radius: 18px; background: rgba(61, 214, 255, 0.1); border: 1px solid rgba(61, 214, 255, 0.3); }
+.install-hint p { margin: 0 0 6px; font-size: 14px; }
+.install-hint p:last-child { margin: 0; }
+.install-hint a { color: var(--hider); }
+.install-hint .btn { margin-left: 8px; height: 34px; }
+.install-hint .close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }

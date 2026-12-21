@@ -1,0 +1,67 @@
+// Testa a versão web publicada (raw.githack.com a servir sumico-web/ do GitHub):
+// abre, corre o "Testar ligação" e joga o início de uma sala com dois browsers pela internet.
+import { chromium, devices } from "playwright";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const URL = process.env.WEB_URL;
+const OUT = "web-out";
+mkdirSync(OUT, { recursive: true });
+const log = [];
+const say = (m) => (console.log(m), log.push(m));
+let failed = false;
+const check = (c, m) => {
+  say(`${c ? "OK" : "FALHA"} ${m}`);
+  if (!c) failed = true;
+};
+
+const b = await chromium.launch();
+try {
+  const mk = async (dev, lat) => {
+    const ctx = await b.newContext({ ...devices[dev], geolocation: { latitude: lat, longitude: -9.1393, accuracy: 6 }, permissions: ["geolocation"] });
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => d.accept());
+    p.on("pageerror", (e) => say(`ERRO JS: ${e.message}`));
+    return p;
+  };
+  const a = await mk("iPhone 13", 38.7223);
+  const res = await a.goto(URL);
+  check(res?.ok() && (res.headers()["content-type"] ?? "").includes("text/html"), `página servida como HTML (${res?.status()} ${res?.headers()["content-type"]})`);
+  await a.waitForSelector(".modes", { timeout: 30_000 });
+  await a.waitForTimeout(2000);
+  await a.screenshot({ path: `${OUT}/web-1-menu.png` });
+  check(await a.evaluate(() => !!navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true)), "service worker activo (abre sem internet)");
+
+  await a.click("text=Jogar com amigos");
+  await a.click("text=Testar ligação");
+  await a.waitForSelector("#diag-estado[data-ok]", { timeout: 40_000 });
+  const diag = (await a.locator("#diag-estado").innerText()).replace(/\n/g, " ");
+  await a.screenshot({ path: `${OUT}/web-2-diagnostico.png` });
+  check((await a.locator("#diag-estado").getAttribute("data-ok")) === "sim", `ligação online: ${diag}`);
+
+  await a.click("text=← Voltar");
+  await a.click("text=Jogar com amigos");
+  await a.fill("#nome", "iPhone");
+  await a.click("text=Criar sala");
+  await a.waitForSelector(".room-code", { timeout: 30_000 });
+  const code = (await a.locator(".room-code").innerText()).trim();
+  const c = await mk("Pixel 7", 38.7226);
+  await c.goto(URL);
+  await c.click("text=Jogar com amigos");
+  await c.fill("#nome", "Android");
+  await c.fill('[aria-label="Código da sala"]', code);
+  await c.click('button:has-text("Entrar")');
+  await c.waitForSelector(".room-code", { timeout: 30_000 });
+  await a.waitForFunction(() => document.querySelectorAll(".players li").length >= 2, null, { timeout: 20_000 });
+  await a.screenshot({ path: `${OUT}/web-3-sala.png` });
+  check(true, `sala ${code}: dois browsers juntos pela internet`);
+  await a.click('button:has-text("Começar partida"):not([disabled])', { timeout: 20_000 });
+  await c.waitForSelector(".hud-top", { timeout: 20_000 });
+  await c.waitForTimeout(2000);
+  await c.screenshot({ path: `${OUT}/web-4-partida.png` });
+  check(true, `partida começou: ${(await c.locator(".hud-top").innerText()).replace(/\n/g, " | ")}`);
+} catch (e) {
+  check(false, e.message.split("\n")[0]);
+}
+writeFileSync(`${OUT}/relatorio.txt`, log.join("\n"));
+await b.close();
+process.exit(failed ? 1 : 0);

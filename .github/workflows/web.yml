@@ -1,0 +1,82 @@
+name: Sumiço — versão web
+
+# A versão web (pasta sumico-web/, gerada com `cd mobile && npm run build:web`) é servida
+# directamente deste repositório público pelo raw.githack.com — sem contas nem servidores.
+# Este workflow confirma que a pasta está actualizada e testa a versão publicada pela internet.
+on:
+  push:
+    branches:
+      - master
+      - "claude/**"
+    paths:
+      - "mobile/**"
+      - "sumico-web/**"
+      - "src/lib/sumico-gps/**"
+      - "src/lib/sumico/store.ts"
+      - "src/components/sumico/engine.ts"
+      - "src/components/sumico/render.ts"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: sumico-web/ is up to date
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run build:web
+          if ! git diff --quiet -- ../sumico-web || [ -n "$(git status --porcelain -- ../sumico-web)" ]; then
+            git status --short -- ../sumico-web | head -20
+            echo "::error title=Versão web desactualizada::Corre 'cd mobile && npm run build:web' e faz commit da pasta sumico-web/."
+            exit 1
+          fi
+
+      - name: Test the published web version
+        id: test
+        continue-on-error: true
+        env:
+          WEB_URL: https://raw.githack.com/${{ github.repository }}/${{ github.sha }}/sumico-web/index.html
+        run: |
+          cd mobile/e2e && npm install && npx playwright install --with-deps chromium && cd ../..
+          node mobile/e2e/web.mjs
+
+      - name: Publish link and results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p web-out
+          LINK="https://raw.githack.com/${{ github.repository }}/${GITHUB_REF_NAME}/sumico-web/index.html"
+          CT=$(curl -sI "$LINK" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type"{print $2}')
+          echo "link do ramo: $LINK ($CT)" >> web-out/relatorio.txt
+          msg=$(sed 's/%/%25/g' web-out/relatorio.txt | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=Versão web (${{ steps.test.outcome }})::$msg"
+          NOTES="**Abrir o Sumiço no browser:** $LINK
+
+          No iPhone: abre no Safari → Partilhar → *Adicionar ao ecrã principal*. No Android: Chrome → *Instalar app* (ou usa a APK, que dá GPS com o ecrã desligado).
+
+          Teste automático: ${{ steps.test.outcome }} (build ${{ github.run_number }}, ${GITHUB_SHA::7})."
+          if ! gh release view sumico-web > /dev/null 2>&1; then
+            gh release create sumico-web --title "Sumiço — versão web" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          else
+            gh release edit sumico-web --notes "$NOTES"
+          fi
+          for f in web-out/*; do gh release upload sumico-web "$f" --clobber || true; done
+          test "${{ steps.test.outcome }}" = "success"

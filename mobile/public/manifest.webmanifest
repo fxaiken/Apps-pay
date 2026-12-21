@@ -3,7 +3,7 @@
   "short_name": "Sumiço",
   "description": "Esconde-esconde a sério, na rua, com GPS. Online com amigos ou offline contra drones.",
   "lang": "pt",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

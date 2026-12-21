@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // app móvel (Vite + Capacitor) tem a sua própria configuração
     "mobile/**",
+    "sumico-web/**",
   ]),
 ]);
 

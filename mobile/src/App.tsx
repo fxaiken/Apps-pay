@@ -16,6 +16,7 @@ import { api, ApiError, defaultServer, getServer, savedName, savedSession, saveN
 import { cleanCode, CODE_LENGTH } from "./net";
 import { CityGame } from "./city-game";
 import { Diagnostic } from "./diagnostic";
+import { WebInstallHint } from "./web-install";
 import { GameMap } from "./game-map";
 import { alertUser, openLocationSettings, vibrate, watchLocation, type LocationError } from "./location";
 import { Avatar, Hider, Hunter, RadarSweep } from "./characters";
@@ -637,6 +638,7 @@ export function App() {
       </div>
       <h1 className="title">Sumiço</h1>
       <p className="tagline">Esconde-esconde a sério, na rua, com GPS.</p>
+      <WebInstallHint />
       <div className="modes">
         <button type="button" className="mode featured" onClick={() => setMode("online")}>
           <span className="icon">👥</span>

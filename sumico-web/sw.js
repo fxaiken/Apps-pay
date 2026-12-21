@@ -1,5 +1,5 @@
-const CACHE = "sumico-pr895g";
-const FILES = ["./","./index.html","./assets/aes-Dwy6LVKj.js","./assets/index-Bqb0jxyx.css","./assets/index-tlUmiltw.js","./assets/pbkdf2-PM4B2UL4.js","./assets/sha2-DYIRtFbp.js","./assets/utils-BBwtvWHu.js","./assets/web-CTFgKjGw.js","./assets/web-eKHN2T9X.js","./assets/web-qV4qzK4W.js","./assets/web-t1p8YSAc.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
+const CACHE = "sumico-1iuq8kb";
+const FILES = ["./","./index.html","./assets/aes-Ze11rGb6.js","./assets/index-Dr3VmqkM.js","./assets/index-dlB3LmZQ.css","./assets/pbkdf2-BtMMaBED.js","./assets/sha2-DH4GGt5m.js","./assets/utils-BBwtvWHu.js","./assets/web-6pDVXNqM.js","./assets/web-BVISExR-.js","./assets/web-CpfaDUPA.js","./assets/web-DmoUgAoW.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

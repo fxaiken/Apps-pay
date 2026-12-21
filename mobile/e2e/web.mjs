@@ -72,8 +72,12 @@ try {
   check(true, `sala ${code}: dois browsers juntos pela internet`);
   await a.click('button:has-text("Começar partida"):not([disabled])', { timeout: 20_000 });
   await c.waitForSelector(".hud-top", { timeout: 20_000 });
-  await c.waitForTimeout(2000);
+  await c.waitForTimeout(1500);
+  await c.click(".reveal", { timeout: 3000 }).catch(() => {});
+  await c.waitForTimeout(5000);
   await c.screenshot({ path: `${OUT}/web-4-partida.png` });
+  const tiles = await c.evaluate(() => [...document.querySelectorAll(".tiles-dark img.leaflet-tile-loaded")].map((i) => new URL(i.src).host));
+  check(tiles.length > 0, `mapa das ruas carregou: ${tiles.length} mosaicos (${[...new Set(tiles)].join(", ") || "nenhum"})`);
   check(true, `partida começou: ${(await c.locator(".hud-top").innerText()).replace(/\n/g, " | ")}`);
 } catch (e) {
   check(false, e.message.split("\n")[0]);

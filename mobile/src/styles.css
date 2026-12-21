@@ -23,8 +23,9 @@ body {
     radial-gradient(80% 50% at 100% 100%, rgba(61, 214, 255, 0.12), transparent 60%),
     radial-gradient(80% 50% at 0% 90%, rgba(255, 61, 110, 0.1), transparent 60%),
     var(--bg);
-  background-attachment: fixed;
+  min-height: 100%;
 }
+html { background: #0a0c18; }
 #root { background: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.4; cursor: default; }

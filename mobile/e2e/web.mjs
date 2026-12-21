@@ -21,6 +21,11 @@ try {
     const p = await ctx.newPage();
     p.on("dialog", (d) => d.accept());
     p.on("pageerror", (e) => say(`ERRO JS: ${e.message}`));
+    p.on("console", (m) => m.type() === "error" && say(`consola: ${m.text().slice(0, 200)}`));
+    p.on("requestfailed", (r) => say(`pedido falhou: ${r.url().slice(-60)} ${r.failure()?.errorText}`));
+    p.on("response", (r) => {
+      if (/\.(js|css)$/.test(r.url())) say(`ficheiro: ${r.url().split("/").pop()} ${r.status()} ${r.headers()["content-type"]}`);
+    });
     return p;
   };
   const a = await mk("iPhone 13", 38.7223);
@@ -61,6 +66,7 @@ try {
   check(true, `partida começou: ${(await c.locator(".hud-top").innerText()).replace(/\n/g, " | ")}`);
 } catch (e) {
   check(false, e.message.split("\n")[0]);
+  for (const ctx of b.contexts()) for (const pg of ctx.pages()) await pg.screenshot({ path: `${OUT}/web-falha.png` }).catch(() => {});
 }
 writeFileSync(`${OUT}/relatorio.txt`, log.join("\n"));
 await b.close();

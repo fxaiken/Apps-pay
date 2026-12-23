@@ -2,7 +2,7 @@
 
 | Página | Endereço |
 |---|---|
-| Loja | `/loja` |
+| Loja | `/` |
 | Checkout de um artigo (link para o Instagram) | `/checkout?item=bone-01` ou `/checkout?item=tshirt-01&size=M` |
 | Regresso do pagamento | `/checkout/obrigado` |
 
@@ -74,4 +74,4 @@ Envia só as encomendas com estado **PAGO** (ou, no ficheiro, com um registo `pa
 
 - O preço é sempre calculado no servidor.
 - Não há contagem de stock: marca `soldOut: true` quando um artigo acabar.
-- `APP_PASSWORD` protege o analisador, mas não a loja.
+- `APP_PASSWORD` protege o analisador (`/analisador`), mas não a loja. Sem ela, qualquer pessoa pode abri-lo.

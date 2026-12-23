@@ -48,7 +48,7 @@ export function CheckoutHeader() {
     <header className="bg-white text-black">
       <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-5 sm:px-8">
         <Link
-          href="/loja#artigos"
+          href="/#artigos"
           aria-label="Voltar · Back"
           className={cn(
             LABEL,
@@ -60,7 +60,7 @@ export function CheckoutHeader() {
             <Bilingual pt="Voltar" en="Back" />
           </span>
         </Link>
-        <Link href="/loja" aria-label={`${brand.name} · Loja · Shop`} className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
+        <Link href="/" aria-label={`${brand.name} · Loja · Shop`} className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
           <BrandMark className="w-48 sm:w-64" />
         </Link>
       </div>

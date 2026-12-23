@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
  * seu token do Instagram e seus créditos de IA.
  */
 /** A loja tem de estar aberta aos clientes (e ao aviso de pagamento do PaySuite). */
-const PUBLIC = /^\/(?:loja|checkout|api\/checkout|api\/paysuite)(?:\/|$)/;
+const PUBLIC = /^\/(?:$|(?:loja|checkout|api\/checkout|api\/paysuite)(?:\/|$))/;
 
 export function proxy(request: NextRequest) {
   const password = process.env.APP_PASSWORD;

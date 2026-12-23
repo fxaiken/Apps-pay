@@ -8,7 +8,7 @@ e gera ideias de conteúdo com IA pesquisando tendências na internet.
 ```bash
 npm install
 cp .env.example .env.local   # preencha as chaves (opcional)
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3000/analisador
 ```
 
 Sem nenhuma chave o app funciona em **modo demonstração** (dados simulados; o mesmo @ gera sempre os mesmos dados).
@@ -31,7 +31,7 @@ Também dá para **importar** um JSON exportado antes (analisar offline ou guard
 1. Entre em <https://vercel.com> com sua conta do GitHub.
 2. **Add New → Project**, escolha o repositório `Apps-pay` e clique em **Deploy**. Em ~2 min você recebe um link `https://….vercel.app`.
 3. Em **Settings → Environment Variables**, crie `APP_PASSWORD` (a senha para abrir o site) e, se quiser ideias com IA, `ANTHROPIC_API_KEY`.
-4. Abra o site e clique em **Conectar Instagram**: a página `/configurar` guia você e gera `IG_USER_ID` e `IG_ACCESS_TOKEN`.
+4. Abra `/analisador` e clique em **Conectar Instagram**: a página `/configurar` guia você e gera `IG_USER_ID` e `IG_ACCESS_TOKEN`.
 5. Cole esses dois valores em **Environment Variables** e clique em **Deployments → Redeploy**.
 
 Pronto: cole o link de um perfil e a análise usa os números reais.

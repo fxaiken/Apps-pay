@@ -86,7 +86,7 @@ export function SetupWizard() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 sm:px-6">
-      <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/analisador" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Voltar ao analisador
       </Link>
       <h1 className="text-2xl font-semibold">Ligar ao Instagram de verdade</h1>

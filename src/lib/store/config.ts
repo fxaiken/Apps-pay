@@ -22,28 +22,29 @@ export interface ProductSection {
 }
 
 export const brand = {
-  name: "A Tua Marca",
-  /** Ex.: "/loja/logo.png". Enquanto for null, aparece o nome em texto. */
-  logo: null as string | null,
+  name: "NightRaid",
+  /** Logótipo preto, para fundo branco. */
+  logo: "/loja/logo-preto.svg",
   headline: "Nova coleção",
   description: "Loja online com entrega em todo o Moçambique.",
 };
 
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 
+/** Artigos de exemplo: troca nomes, preços e imagens pelos teus. */
 export const sections: ProductSection[] = [
   {
     title: "T-shirts",
     products: [
-      { id: "tshirt-01", name: "T-shirt Exemplo", description: "T-shirt preta · Black tee", price: 3000, image: "/loja/tshirt-preta.svg", sizes: SIZES },
-      { id: "tshirt-02", name: "T-shirt Exemplo", description: "T-shirt branca · White tee", price: 3000, image: "/loja/tshirt-branca.svg", sizes: SIZES },
+      { id: "tshirt-01", name: "T-shirt NightRaid", description: "T-shirt preta · Black tee", price: 3000, image: "/loja/tshirt-preta.svg", sizes: SIZES },
+      { id: "tshirt-02", name: "T-shirt NightRaid", description: "T-shirt branca · White tee", price: 3000, image: "/loja/tshirt-branca.svg", sizes: SIZES },
     ],
   },
   {
     title: "Bonés · Hats",
     products: [
-      { id: "bone-01", name: "Boné Exemplo", description: "Boné branco · White cap", price: 2000, image: "/loja/bone-branco.svg" },
-      { id: "bone-02", name: "Boné Exemplo", description: "Boné preto · Black cap", price: 2000, image: "/loja/bone-preto.svg", soldOut: true },
+      { id: "bone-01", name: "Boné NightRaid", description: "Boné branco · White cap", price: 2000, image: "/loja/bone-branco.svg" },
+      { id: "bone-02", name: "Boné NightRaid", description: "Boné preto · Black cap", price: 2000, image: "/loja/bone-preto.svg", soldOut: true },
     ],
   },
 ];

@@ -6,7 +6,7 @@ import { CITY_DESTINATION, formatPrice } from "@/lib/store/catalog";
 import type { OrderError } from "@/lib/store/order";
 
 const CONTROL =
-  "block min-h-12 w-full rounded-[8px] border border-white/30 bg-black px-3.5 py-3 text-base text-white placeholder:text-neutral-500 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/40";
+  "block min-h-12 w-full border border-white/30 bg-black px-3.5 py-3 text-base text-white placeholder:text-neutral-500 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/40";
 
 const ERRORS: Record<OrderError, string> = {
   CHECKOUT_UNAVAILABLE: "O pagamento está temporariamente indisponível. · Payment is temporarily unavailable.",
@@ -49,11 +49,10 @@ interface CheckoutFormProps {
   destinations: { province: string; fee: number }[];
   paymentsAvailable: boolean;
   displayClass: string;
-  labelClass: string;
 }
 
 export function CheckoutForm(props: CheckoutFormProps) {
-  const { itemId, price, sizes, selectedSize, soldOut, destinations, paymentsAvailable, displayClass, labelClass } = props;
+  const { itemId, price, sizes, selectedSize, soldOut, destinations, paymentsAvailable, displayClass } = props;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [province, setProvince] = useState("");
@@ -63,7 +62,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
   const fee = destinations.find((d) => d.province === province)?.fee;
   const total = fee === undefined ? undefined : price + fee;
   const cityLocked = province === CITY_DESTINATION;
-  const heading = cn(displayClass, "mb-4 text-2xl uppercase leading-none");
+  const heading = cn(displayClass, "mb-4 text-2xl leading-tight");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -184,7 +183,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
 
       <section>
         <h2 className={heading}>Pagamento · Payment</h2>
-        <div className="rounded-[12px] border-2 border-dashed border-white/50 px-5 py-8 text-center text-sm leading-relaxed text-neutral-300">
+        <div className="border-2 border-dashed border-white/50 px-5 py-8 text-center text-sm leading-relaxed text-neutral-300">
           <span lang="pt">{paymentsAvailable ? "Vai pagar no PaySuite." : "O pagamento está temporariamente indisponível."}</span>
           <br />
           <span lang="en">{paymentsAvailable ? "You’ll pay on PaySuite." : "Payment is temporarily unavailable."}</span>
@@ -202,8 +201,7 @@ export function CheckoutForm(props: CheckoutFormProps) {
           type="submit"
           disabled={pending || !paymentsAvailable || soldOut}
           className={cn(
-            labelClass,
-            "inline-flex min-h-14 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] bg-white px-4 text-[15px] uppercase text-black transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white enabled:hover:bg-black enabled:hover:text-white enabled:hover:ring-2 enabled:hover:ring-white disabled:opacity-50 sm:gap-2 sm:px-6 sm:text-lg",
+            "inline-flex min-h-14 w-full items-center justify-center gap-1.5 whitespace-nowrap bg-white px-4 text-sm font-extrabold uppercase tracking-wide text-black transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white enabled:hover:bg-black enabled:hover:text-white enabled:hover:ring-2 enabled:hover:ring-white disabled:opacity-50 sm:gap-2 sm:px-6 sm:text-base",
           )}
         >
           <span lang="pt">{soldOut ? "Esgotado" : pending ? "A abrir PaySuite" : "Finalizar compra"}</span>

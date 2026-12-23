@@ -35,7 +35,7 @@ export default async function ThankYouPage() {
     <StoreShell>
       <CheckoutHeader />
       <main className="mx-auto flex max-w-xl flex-col items-center gap-5 px-5 py-20 text-center">
-        <h1 className={cn(display.className, "text-4xl uppercase leading-none")}>{copy.title}</h1>
+        <h1 className={cn(display.className, "text-4xl leading-tight")}>{copy.title}</h1>
         <p lang="pt">{copy.pt}</p>
         <p lang="en" className="text-neutral-400">{copy.en}</p>
         {payment && <p className="text-sm text-neutral-400">Referência · Reference: {payment.reference}</p>}

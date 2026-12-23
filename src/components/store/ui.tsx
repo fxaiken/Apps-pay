@@ -1,11 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Baloo_2, Modak } from "next/font/google";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { brand } from "@/lib/store/config";
 
-export const display = Modak({ weight: "400", subsets: ["latin", "latin-ext"] });
-export const label = Baloo_2({ weight: "800", subsets: ["latin", "latin-ext"] });
+/** Letra no estilo do logótipo. Só tem maiúsculas; gerada por scripts/build-nightraid-font.py. */
+export const display = localFont({ src: "../../fonts/nightraid.woff2", weight: "400", display: "swap" });
+
+/** Texto dos botões. */
+export const LABEL = "font-extrabold uppercase leading-none tracking-wide";
 
 const ARROWS = {
   left: "M20 12H4M11 19l-7-7 7-7",
@@ -33,36 +36,32 @@ export function Bilingual({ pt, en }: { pt: string; en: string }) {
 }
 
 export function StoreShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-black font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,'Helvetica_Neue','Noto_Sans',Arial,sans-serif] text-white [color-scheme:dark]">
-      {children}
-    </div>
-  );
+  return <div className="min-h-dvh bg-black font-[family-name:var(--font-geist-sans)] text-white [color-scheme:dark]">{children}</div>;
 }
 
 export function BrandMark({ className }: { className?: string }) {
-  if (brand.logo) {
-    return <Image src={brand.logo} alt={brand.name} width={240} height={142} unoptimized className={cn("h-auto w-24 sm:w-28", className)} />;
-  }
-  return <span className={cn(display.className, "block text-3xl uppercase leading-none sm:text-4xl", className)}>{brand.name}</span>;
+  return <Image src={brand.logo} alt={brand.name} width={1000} height={205} unoptimized priority className={cn("h-auto", className)} />;
 }
 
 export function CheckoutHeader() {
   return (
-    <header className="border-b border-white/15">
-      <div className="mx-auto flex min-h-[89px] max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:min-h-[99px] sm:px-8">
-        <Link href="/loja#artigos" aria-label={`${brand.name} · Voltar à loja · Back to the shop`} className="rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-          <BrandMark />
-        </Link>
+    <header className="bg-white text-black">
+      <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-5 sm:px-8">
         <Link
           href="/loja#artigos"
+          aria-label="Voltar · Back"
           className={cn(
-            label.className,
-            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border-2 border-white px-4 text-sm uppercase leading-none tracking-wide transition-colors hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white",
+            LABEL,
+            "inline-flex min-h-11 items-center gap-2 justify-self-start border-2 border-black px-3 text-xs transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black sm:px-4",
           )}
         >
           <Arrow to="left" className="size-4" />
-          <Bilingual pt="Voltar" en="Back" />
+          <span className="hidden items-center gap-2 sm:inline-flex">
+            <Bilingual pt="Voltar" en="Back" />
+          </span>
+        </Link>
+        <Link href="/loja" aria-label={`${brand.name} · Loja · Shop`} className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
+          <BrandMark className="w-48 sm:w-64" />
         </Link>
       </div>
     </header>

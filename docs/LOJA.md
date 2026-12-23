@@ -9,6 +9,7 @@
 ## 1. Pôr a tua marca
 
 Edita `src/lib/store/config.ts`: nome, logótipo, artigos, preços, tamanhos, esgotados e custos de entrega.
+A letra dos títulos e artigos está em `src/fonts/nightraid.woff2` e é gerada por `scripts/build-nightraid-font.py`.
 Põe as imagens em `public/loja/`. Os artigos incluídos são exemplos: troca-os antes de publicar.
 
 ## 2. Ligar o PaySuite

@@ -34,3 +34,27 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  gta-vi-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gta-vi-hub
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gta-vi-hub/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint, types, tests and build
+        run: npm run check

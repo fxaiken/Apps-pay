@@ -6,6 +6,7 @@ import { Camera, Car, Check, Clock, Copy, ExternalLink, Flag, Heart, Lock, MapPi
 import type { Entity } from "@/lib/types";
 import { money, moneyRange, pick, title, translated } from "@/lib/text";
 import { blockers, hiddenBySpoiler, missionState, vehicleChapter, type MissionState } from "@/lib/progress";
+import { HOSTED } from "@/lib/platform";
 import { closeEntity, useActions, useApp } from "./app-context";
 import { put } from "./client-store";
 import { Bar, Button, Card, cx, Sheet, StatusBadge, Tag } from "./ui";
@@ -58,12 +59,12 @@ function MissionTimer({ e }: { e: Entity }) {
   const [median, setMedian] = useState<number | null>(null);
   const start = p.times[`run-${e.id}`];
   useEffect(() => { if (!start) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [start]);
-  useEffect(() => { let on = true; fetch(`/api/duration?m=${e.id}`).then((r) => r.json()).then((d: { median: number | null }) => { if (on) setMedian(d.median); }).catch(() => {}); return () => { on = false; }; }, [e.id]);
+  useEffect(() => { if (HOSTED) return; let on = true; fetch(`/api/duration?m=${e.id}`).then((r) => r.json()).then((d: { median: number | null }) => { if (on) setMedian(d.median); }).catch(() => {}); return () => { on = false; }; }, [e.id]);
   const min = (ms: number) => `${Math.max(1, Math.round(ms / 60000))} min`;
   const stop = () => {
     const ms = Date.now() - start;
     put({ [`time/run-${e.id}`]: null, [`time/${e.id}`]: ms });
-    if (status.user && ms >= 60000) void fetch("/api/duration", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mission: e.id, ms }) }).catch(() => {});
+    if (!HOSTED && status.user && ms >= 60000) void fetch("/api/duration", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mission: e.id, ms }) }).catch(() => {});
   };
   const el = start ? Math.max(0, (now ?? start) - start) : 0;
   return (
@@ -161,8 +162,8 @@ function Detail({ e }: { e: Entity }) {
       <H>{L("Fontes", "Sources", "Fuentes")}</H>
       <ul className="space-y-1.5">{e.src.map((i) => ix.data.sources[i]).map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-s2 px-3.5 py-2 hover:bg-s3"><span className="min-w-0"><span className="font-medium">{s.publisher}</span><span className="block truncate text-sm text-dim">{s.title}</span></span><ExternalLink size={16} className="shrink-0 text-dim" /></a></li>)}</ul>
       <p className="mt-2.5 text-sm text-dim">{L("Verificado em", "Checked on", "Verificado el")} {e.checked ?? ix.data.sources[e.src[0]]?.checked} · {L("versão", "version", "versión")} {ix.data.gameVersion}</p>
-      <Link href={`/community?new=correction&entity=${e.id}`} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-pinkish"><Flag size={15} />{L("Sugerir correção", "Suggest a correction", "Sugerir corrección")}</Link>
-      <Link href={`/community?entity=${e.id}`} className="ml-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-pinkish"><Users size={15} />{L("Publicações", "Posts", "Publicaciones")}</Link>
+      {!HOSTED && <><Link href={`/community?new=correction&entity=${e.id}`} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-pinkish"><Flag size={15} />{L("Sugerir correção", "Suggest a correction", "Sugerir corrección")}</Link>
+      <Link href={`/community?entity=${e.id}`} className="ml-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-pinkish"><Users size={15} />{L("Publicações", "Posts", "Publicaciones")}</Link></>}
     </div>
   );
 }

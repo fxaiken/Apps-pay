@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowUp, Camera, Mic, Sparkles, Square, Volume2, X } from "lucide-react";
 import { localAnswer } from "@/lib/local-assistant";
 import { shrink, toBase64 } from "@/lib/image";
+import { HOSTED, replaceUrl } from "@/lib/platform";
 import { useApp } from "@/components/app-context";
 import { useErr } from "@/components/api";
 import { getKV } from "@/components/client-store";
@@ -57,6 +58,7 @@ function Chat() {
         for (const l of lines) {
           const e = JSON.parse(l) as { t: string; v?: string; refs?: string[] };
           if (e.t === "text") patch((m) => ({ ...m, text: m.text + e.v }));
+          if (e.t === "set") patch((m) => ({ ...m, text: e.v ?? "" }));
           if (e.t === "tool") patch((m) => ({ ...m, busy: e.v, text: m.text && !m.text.endsWith("\n") ? m.text + "\n" : m.text }));
           if (e.t === "done") { ended = true; patch((m) => ({ role: "assistant", text: m.text, refs: e.refs, via: "ai" })); }
           if (e.t === "error") { ended = true; patch((m) => e.v === "refusal" ? { role: "assistant", err: true, text: L("A IA recusou responder a isto.", "The AI declined to answer this.", "La IA rechazó responder a esto.") } : m.text && e.v === "incomplete" ? { ...m, busy: undefined, via: "ai", err: true, text: m.text + "\n" + L("Resposta incompleta.", "Incomplete answer.", "Respuesta incompleta.") } : local(L("A IA falhou. Resposta da base de dados:", "The AI failed. Answer from the database:", "La IA falló. Respuesta de la base de datos:"))); }
@@ -81,7 +83,7 @@ function Chat() {
   const q0 = sp.get("q"), mic = sp.get("mic");
   useEffect(() => {
     if (started.current || !ix || (!q0 && !mic)) return;
-    const t = setTimeout(() => { started.current = true; window.history.replaceState(null, "", "/assistant"); if (q0) void send(q0); else listen(); }, 350);
+    const t = setTimeout(() => { started.current = true; replaceUrl("/assistant"); if (q0) void send(q0); else listen(); }, 350);
     return () => clearTimeout(t);
   }, [ix, q0, mic, send, listen]);
 
@@ -92,7 +94,8 @@ function Chat() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-3xl flex-col px-4 pt-5 sm:px-6">
       <header className="mb-4 flex items-center justify-between gap-3"><h1 className="text-[1.9rem] font-bold tracking-tight">{L("Assistente", "Assistant", "Asistente")}</h1>{msgs.length > 0 && <Button small v="ghost" onClick={() => { abort.current?.abort(); setMsgs([]); }}>{L("Nova conversa", "New chat", "Nueva conversación")}</Button>}</header>
-      {!ai && <p className="mb-4 rounded-2xl bg-s1 px-4 py-3 text-sm text-dim">{L("A IA não está ligada neste servidor ou estás offline. Respondo só com a base de dados verificada, e não reconheço fotos.", "The AI is not enabled on this server or you are offline. Answers come only from the verified database, without photo recognition.", "La IA no está activada en este servidor o estás sin conexión. Respondo solo con la base de datos verificada, sin reconocer fotos.")}</p>}
+      {!ai && !HOSTED && <p className="mb-4 rounded-2xl bg-s1 px-4 py-3 text-sm text-dim">{L("A IA não está ligada neste servidor ou estás offline. Respondo só com a base de dados verificada, e não reconheço fotos.", "The AI is not enabled on this server or you are offline. Answers come only from the verified database, without photo recognition.", "La IA no está activada en este servidor o estás sin conexión. Respondo solo con la base de datos verificada, sin reconocer fotos.")}</p>}
+      {!ai && HOSTED && <p className="mb-4 rounded-2xl bg-s1 px-4 py-3 text-sm text-dim">{L("A IA não está disponível aqui. Respondo só com a base de dados verificada.", "The AI is not available here. Answers come only from the verified database.", "La IA no está disponible aquí. Respondo solo con la base de datos verificada.")}</p>}
       <div className="flex-1 space-y-5 pb-4" aria-live="polite" aria-busy={busy}>
         {!msgs.length && <div className="pt-4"><p className="mb-4 text-lg">{L("Pergunta por texto, voz ou foto. Conto com o teu capítulo, dinheiro e veículos.", "Ask by text, voice or photo. I factor in your chapter, money and vehicles.", "Pregunta por texto, voz o foto. Tengo en cuenta tu capítulo, dinero y vehículos.")}</p><div className="flex flex-wrap gap-2">{asks.map((a) => <Chip key={a} onClick={() => void send(a)} className="min-h-10 rounded-2xl bg-s2 px-4 py-2 text-left text-sm hover:bg-s3">{a}</Chip>)}</div></div>}
         {msgs.map((m, i) => m.role === "user" ? <div key={i} className="ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-lg bg-s3 px-4 py-2.5">{m.img && <img src={m.img} alt={L("Foto enviada", "Sent photo", "Foto enviada")} className="mb-2 max-h-60 rounded-2xl" />}{m.text}</div>

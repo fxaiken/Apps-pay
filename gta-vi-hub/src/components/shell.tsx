@@ -7,6 +7,7 @@ import type { Entity } from "@/lib/types";
 import { search } from "@/lib/search";
 import { title } from "@/lib/text";
 import { hiddenBySpoiler } from "@/lib/progress";
+import { HOSTED } from "@/lib/platform";
 import { AppProvider, useApp } from "./app-context";
 import { EntityHost, useArea } from "./entity";
 import { cat } from "./labels";
@@ -27,7 +28,7 @@ export function useNav() {
     { href: "/market", icon: Package, t: L("Inventário e venda", "Inventory and market", "Inventario y venta") },
     { href: "/couple", icon: Heart, t: "Jason & Lucia" },
     { href: "/secrets", icon: Compass, t: L("Segredos e 100%", "Secrets and 100%", "Secretos y 100%") },
-    { href: "/community", icon: MessagesSquare, t: L("Comunidade", "Community", "Comunidad") },
+    ...(HOSTED ? [] : [{ href: "/community", icon: MessagesSquare, t: L("Comunidade", "Community", "Comunidad") }]),
     { href: "/profile", icon: User, t: L("Perfil", "Profile", "Perfil") },
     { href: "/sources", icon: BookOpen, t: L("Fontes e aviso", "Sources and notice", "Fuentes y aviso") },
     ...(status.user && status.user.role !== "user" ? [{ href: "/admin", icon: Shield, t: L("Administração", "Admin", "Administración") }] : []),

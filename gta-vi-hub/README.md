@@ -75,3 +75,7 @@ src/app         páginas e API
 src/components  interface e sincronização
 tests           unitários e browser
 ```
+
+## Versão alojada no Claude
+
+`npm run build:hosted` gera `hosted/dist`, a mesma app como página privada do Claude, sem servidor nem chave de API. O progresso fica na base privada da conta (`db`, `user`), o assistente usa o Claude de quem abre a página (`sample`) e a voz e as cópias usam `speech` e `downloads`. Não inclui comunidade, contas próprias, administração nem modo offline. `npm run test:hosted` testa-a com uma imitação dessas funções.

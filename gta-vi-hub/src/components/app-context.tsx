@@ -5,6 +5,7 @@ import type { Dataset, Entity, Index, Lang } from "@/lib/types";
 import { buildIndex } from "@/lib/index-data";
 import { derive, type Json, type Player } from "@/lib/store";
 import { chapterAfter } from "@/lib/progress";
+import { closeEntity, HOSTED, openEntity, resetDepth } from "@/lib/platform";
 import { put, setUser, uid, useKV, useLang } from "./client-store";
 
 export interface Me { id: string; email: string; name: string; role: "user" | "mod" | "admin" }
@@ -17,21 +18,8 @@ interface Ctx {
 const C = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(C); if (!c) throw new Error("AppProvider em falta"); return c; };
 
-const NONE: AppStatus = { user: null, ai: false, adminSetup: false };
-let depth = 0;
-export function openEntity(id: string) {
-  const u = new URL(location.href);
-  if (u.searchParams.get("e") === id) return;
-  u.searchParams.set("e", id);
-  depth++;
-  window.history.pushState(null, "", u);
-}
-export function closeEntity() {
-  if (depth > 0) { const n = depth; depth = 0; window.history.go(-n); return; }
-  const u = new URL(location.href); u.searchParams.delete("e"); window.history.replaceState(null, "", u);
-}
-export const resetDepth = () => { depth = 0; };
-
+export { closeEntity };
+const NONE: AppStatus = { user: null, ai: HOSTED, adminSetup: false };
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const lang = useLang();
   const kv = useKV();
@@ -60,7 +48,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void reloadData(); void refresh();
     const on = () => { setOnline(true); void refresh(); }, off = () => setOnline(false);
     window.addEventListener("online", on); window.addEventListener("offline", off);
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (!HOSTED && "serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, [reloadData, refresh]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);

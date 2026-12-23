@@ -47,3 +47,6 @@ next-env.d.ts
 
 # Local temp files
 temp/
+
+# Encomendas (dados pessoais de clientes)
+/data/

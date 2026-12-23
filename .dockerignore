@@ -49,3 +49,4 @@ docker-compose.yml
 README.md
 CHANGELOG.md
 LICENSE
+/data

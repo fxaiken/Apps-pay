@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_ORIGIN } from "@/server/env";
 import type { z } from "zod";
 
 export class HttpError extends Error {
@@ -10,7 +11,7 @@ export const json = (x: unknown, status = 200, headers: Record<string, string> =
 /** Bloqueia pedidos de escrita vindos de outra origem (CSRF). */
 export function sameOrigin(req: Request) {
   const o = req.headers.get("origin");
-  const host = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).host : req.headers.get("host");
+  const host = APP_ORIGIN ? new URL(APP_ORIGIN).host : req.headers.get("host");
   let ok = false;
   try { ok = !!o && new URL(o).host === host; } catch { ok = false; }
   if (!ok) throw new HttpError(403, "bad_origin");

@@ -79,3 +79,7 @@ tests           unitários e browser
 ## Versão alojada no Claude
 
 `npm run build:hosted` gera `hosted/dist`, a mesma app como página privada do Claude, sem servidor nem chave de API. O progresso fica na base privada da conta (`db`, `user`), o assistente usa o Claude de quem abre a página (`sample`) e a voz e as cópias usam `speech` e `downloads`. Não inclui comunidade, contas próprias, administração nem modo offline. `npm run test:hosted` testa-a com uma imitação dessas funções.
+
+## Railway
+
+Cria o serviço a partir deste repositório com a pasta raiz `/gta-vi-hub` (usa o `Dockerfile` e o `railway.json` daqui), junta um volume e gera o domínio público. `APP_ORIGIN` e `DATA_DIR` saem do domínio e do volume, por isso só tens de definir `ADMIN_SETUP_TOKEN` e, se quiseres IA, `ANTHROPIC_API_KEY`. Usa uma só réplica: a base de dados é um ficheiro no volume.

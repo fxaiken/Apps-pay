@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_ORIGIN } from "@/server/env";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
@@ -30,7 +31,7 @@ export async function startSession(userId: string) {
   run("DELETE FROM sessions WHERE expires<?", Date.now());
   const token = randomBytes(32).toString("base64url");
   run("INSERT INTO sessions VALUES(?,?,?)", sha(token), userId, Date.now() + TTL);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: (process.env.APP_ORIGIN ?? "").startsWith("https://"), path: "/", maxAge: TTL / 1000 });
+  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: APP_ORIGIN.startsWith("https://"), path: "/", maxAge: TTL / 1000 });
 }
 export async function endSession() {
   const c = await cookies();

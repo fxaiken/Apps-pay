@@ -1,9 +1,10 @@
 import "server-only";
+import { DATA_PATH } from "@/server/env";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-export const DATA_DIR = path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR ?? "./data");
+export const DATA_DIR = path.resolve(/* turbopackIgnore: true */ DATA_PATH);
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
 const SCHEMA = `

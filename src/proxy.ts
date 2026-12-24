@@ -2,32 +2,52 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 /**
- * Proteção opcional por senha. Se APP_PASSWORD estiver definido, o navegador pede
- * usuário e senha (qualquer usuário + essa senha). Evita que estranhos usem
- * seu token do Instagram e seus créditos de IA.
+ * Páginas do analisador de Instagram: proteção opcional por senha (APP_PASSWORD), para que
+ * estranhos não usem o token do Instagram nem os créditos de IA. A loja fica sempre aberta;
+ * o painel /admin tem o seu próprio início de sessão.
  */
-/** A loja tem de estar aberta aos clientes (e ao aviso de pagamento do PaySuite). */
-const PUBLIC = /^\/(?:$|(?:loja|checkout|api\/checkout|api\/paysuite)(?:\/|$))/;
+const ANALYZER = /^\/(?:analisador|configurar|api\/(?:ideas|media|profile|setup))(?:\/|$)/i;
+/** Endereços sem versão inglesa. */
+const NO_LANG = /^\/(?:admin|api|analisador|configurar|media)(?:\/|$)/i;
+
+function authorized(request: NextRequest, password: string): boolean {
+  const header = request.headers.get("authorization") ?? "";
+  if (!header.startsWith("Basic ")) return false;
+  try {
+    const decoded = atob(header.slice(6));
+    return decoded.slice(decoded.indexOf(":") + 1) === password;
+  } catch {
+    // cabeçalho malformado: cai no pedido de senha
+    return false;
+  }
+}
 
 export function proxy(request: NextRequest) {
-  const password = process.env.APP_PASSWORD;
-  if (!password || PUBLIC.test(request.nextUrl.pathname)) return NextResponse.next();
+  const { pathname } = request.nextUrl;
+  const english = /^\/en(?=\/|$)/.test(pathname);
+  const path = english ? pathname.slice(3) || "/" : pathname;
 
-  const header = request.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    try {
-      const decoded = atob(header.slice(6));
-      if (decoded.slice(decoded.indexOf(":") + 1) === password) return NextResponse.next();
-    } catch {
-      // cabeçalho malformado: cai no pedido de senha
-    }
+  const password = process.env.APP_PASSWORD;
+  if (password && ANALYZER.test(path) && !authorized(request, password)) {
+    return new NextResponse("Senha necessária.", {
+      status: 401,
+      headers: { "WWW-Authenticate": 'Basic realm="Analisador de Perfis", charset="UTF-8"' },
+    });
   }
-  return new NextResponse("Senha necessária.", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Analisador de Perfis", charset="UTF-8"' },
-  });
+
+  const url = request.nextUrl.clone();
+  if (english && NO_LANG.test(path)) {
+    url.pathname = path;
+    return NextResponse.redirect(url);
+  }
+  const headers = new Headers(request.headers);
+  headers.set("x-nr-lang", english ? "en" : "pt");
+  headers.set("x-nr-path", path);
+  if (!english) return NextResponse.next({ request: { headers } });
+  url.pathname = path;
+  return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|loja/|brand/|products/).*)"],
 };

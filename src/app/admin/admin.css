@@ -1,0 +1,16 @@
+.adm { --bg: #f6f5f2; --fg: #0b0a08; background: var(--bg); color: var(--fg); min-height: 100dvh; width: 100%; font-family: var(--font-archivo), Arial, sans-serif; font-size: 0.9375rem; color-scheme: light; }
+.adm h1 { font-size: 1.6rem; font-weight: 650; font-stretch: 115%; letter-spacing: -0.02em; }
+.adm h2 { font-size: 1.05rem; font-weight: 650; }
+.adm :focus-visible { outline: 2px solid #0b0a08; outline-offset: 2px; }
+.adm .box { background: #fff; border: 1px solid #d9d6ce; padding: 1.25rem; }
+.adm .quiet { color: #5d5a53; }
+.adm .link { text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.adm .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.6rem; padding: 0.5rem 1.1rem; background: #0b0a08; color: #fff; border: 1px solid #0b0a08; font-weight: 600; cursor: pointer; }
+.adm .btn-ghost { background: #fff; color: #0b0a08; }
+.adm .btn:disabled { opacity: 0.5; }
+.adm .field { display: block; width: 100%; min-height: 2.6rem; padding: 0.5rem 0.7rem; background: #fff; border: 1px solid #8d8a82; font-size: 1rem; }
+.adm textarea.field { line-height: 1.45; }
+.adm table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.adm th { text-align: left; font-weight: 600; font-size: 0.8125rem; color: #5d5a53; }
+.adm th, .adm td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid #e3e0d8; vertical-align: top; }
+.adm .scroll { overflow-x: auto; }

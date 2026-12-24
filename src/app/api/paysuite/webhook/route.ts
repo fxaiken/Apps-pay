@@ -1,3 +1,4 @@
+import { settlePayment } from "@/lib/store/orders";
 import { validSignature } from "@/lib/store/paysuite";
 import { saveRecord } from "@/lib/store/records";
 
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   if (!data?.id || !data.reference) return Response.json({ error: "INVALID_EVENT" }, { status: 422 });
 
   try {
+    await settlePayment(data.reference, event === "payment.success" ? "paid" : "failed", data.amount === undefined ? undefined : Number(data.amount));
     await saveRecord({
       event,
       reference: data.reference,

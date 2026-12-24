@@ -1,6 +1,7 @@
 import "server-only";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { getDb } from "./db";
 import type { OrderDetails } from "./order";
 
 export type OrderRecord =
@@ -9,7 +10,7 @@ export type OrderRecord =
 
 /**
  * Guarda a encomenda. Com ORDERS_WEBHOOK_URL envia-a para lá (ex.: Google Sheets);
- * sem ele escreve em data/orders.jsonl. Lança erro se não ficou guardada, para que
+ * sem ele escreve em data/orders.jsonl ou, na Vercel, fica só na base de dados. Lança erro se não ficou guardada, para que
  * ninguém seja enviado para o pagamento de uma encomenda que se perdeu.
  */
 export async function saveRecord(record: OrderRecord): Promise<void> {
@@ -27,7 +28,10 @@ export async function saveRecord(record: OrderRecord): Promise<void> {
     return;
   }
   // Em alojamentos sem disco permanente o ficheiro desapareceria.
-  if (process.env.VERCEL) throw new Error("Defina ORDERS_WEBHOOK_URL: na Vercel não há disco permanente.");
+  if (process.env.VERCEL) {
+    if (await getDb()) return;
+    throw new Error("Defina DATABASE_URL ou ORDERS_WEBHOOK_URL: na Vercel não há disco permanente.");
+  }
   const dir = path.join(/* turbopackIgnore: true */ process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   await appendFile(path.join(dir, "orders.jsonl"), `${JSON.stringify(record)}\n`, { mode: 0o600 });

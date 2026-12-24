@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/store/content";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Img, L, PageView } from "@/components/site/bits";
@@ -38,7 +39,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const fees = zones.map((z) => z.fee);
   const details = ([[t("Tecido", "Fabric"), product.fabric], [t("Corte e modelagem", "Cut and fit"), product.fit], [t("Lavagem", "Care"), product.care]] as const).filter(([, text]) => pick(lang, text));
   const others = related(store.products, [product]);
-  const opens = product.episode?.date && Date.parse(product.episode.date) > Date.now() ? t(`Abre a ${day(product.episode.date, lang, true)}, hora de Maputo.`, `Opens ${day(product.episode.date, lang, true)}, Maputo time.`) : "";
+  const opens = product.episode?.date && Date.parse(product.episode.date) > requestTime() ? t(`Abre a ${day(product.episode.date, lang, true)}, hora de Maputo.`, `Opens ${day(product.episode.date, lang, true)}, Maputo time.`) : "";
 
   const data = {
     "@context": "https://schema.org", "@type": "Product", name: product.name, brand: { "@type": "Brand", name: "NIGHTRAID" }, description: pick(lang, product.description) || undefined,

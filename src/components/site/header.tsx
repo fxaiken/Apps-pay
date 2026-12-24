@@ -28,7 +28,7 @@ export function Switches({ languages, className }: { languages: Lang[]; classNam
         <div role="group" aria-label={t("Língua", "Language")} className="flex gap-3">
           {languages.map((l) => (
             // Recarrega a página: a língua muda também no cabeçalho e no atributo lang.
-            // eslint-disable-next-line @next/next/no-html-link-for-pages
+
             <a key={l} href={href(l, path)} hrefLang={l} aria-current={l === lang ? "true" : undefined} className={cn("inline-flex min-h-11 items-center", l === lang ? "font-semibold" : "link")}>
               {l === "pt" ? "Português" : "English"}
             </a>

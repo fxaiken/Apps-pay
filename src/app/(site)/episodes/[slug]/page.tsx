@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/store/content";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Countdown, Film, L, Notify, Share } from "@/components/site/bits";
@@ -27,7 +28,7 @@ export default async function EpisodePage({ params }: Props) {
   const [{ store, episode: e }, lang] = await Promise.all([load(params), getLang()]);
   if (!e) notFound();
   const t = tx(lang);
-  const now = Date.now();
+  const now = requestTime();
   const siblings = store.episodes.filter((x) => x.collection === e.collection);
   const next = siblings[siblings.indexOf(e) + 1];
   const early = e.membersAt && e.state === "soon" && Date.parse(e.membersAt) > now ? e.membersAt : "";

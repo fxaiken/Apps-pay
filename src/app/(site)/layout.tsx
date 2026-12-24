@@ -8,7 +8,7 @@ import { Header } from "@/components/site/header";
 import { SiteProvider } from "@/components/site/state";
 import { getUser } from "@/lib/store/auth";
 import { brand } from "@/lib/store/config";
-import { blackoutOn, siteUrl } from "@/lib/store/content";
+import { blackoutOn, siteUrl, requestTime } from "@/lib/store/content";
 import { pick } from "@/lib/store/i18n";
 import { getRates } from "@/lib/store/rates";
 import { getLang, getStore } from "@/lib/store/request";
@@ -31,7 +31,7 @@ const INTRO = `try{if(/^\\/(en)?\\/?$/.test(location.pathname)&&!sessionStorage.
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [lang, store, user, rates] = await Promise.all([getLang(), getStore(), getUser(), getRates()]);
   const { settings } = store;
-  const now = Date.now();
+  const now = requestTime();
   const banner = store.docs.banner.find((b) => b.active && (!b.startsAt || Date.parse(b.startsAt) <= now) && (!b.endsAt || Date.parse(b.endsAt) > now));
   const dark = blackoutOn(settings);
   return (

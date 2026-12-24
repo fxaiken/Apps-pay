@@ -164,3 +164,6 @@ export const siteUrl = cache((): string => {
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return vercel ? `https://${vercel}` : "http://localhost:3000";
 });
+
+/** Hora do pedido, para páginas geradas no servidor. */
+export const requestTime = cache(() => Date.now());

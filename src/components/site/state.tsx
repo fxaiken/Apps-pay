@@ -139,7 +139,7 @@ export function SiteProvider({ lang, rates, currencies, signedIn, children }: Pr
     bagStore.write(same ? items.map((i) => (i === same ? { ...i, qty: Math.min(10, i.qty + line.qty) } : i)) : [...items, line]);
     setBagOpen(true);
     track("bag");
-  }, []);
+  }, [setBagOpen]);
 
   const toggleFav = useCallback((id: string) => {
     const has = favStore.read().includes(id);
@@ -150,7 +150,7 @@ export function SiteProvider({ lang, rates, currencies, signedIn, children }: Pr
   const value = useMemo<Site>(() => ({
     lang, t: tx(lang), currency, setCurrency: currencyStore.write, currencies: available, price: (mzn) => money(mzn, lang, currency, rates),
     signedIn, bag, setBag: bagStore.write, addToBag, bagOpen, setBagOpen, favs, toggleFav,
-  }), [lang, currency, available, rates, signedIn, bag, addToBag, bagOpen, favs, toggleFav]);
+  }), [lang, currency, available, rates, signedIn, bag, addToBag, bagOpen, setBagOpen, favs, toggleFav]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

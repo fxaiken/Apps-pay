@@ -161,8 +161,8 @@ export function heroEpisode(store: Store): EpisodeView | undefined {
 
 export const siteUrl = cache((): string => {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, "");
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return vercel ? `https://${vercel}` : "http://localhost:3000";
+  const host = process.env.RAILWAY_PUBLIC_DOMAIN || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return host ? `https://${host}` : "http://localhost:3000";
 });
 
 /** Hora do pedido, para páginas geradas no servidor. */

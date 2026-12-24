@@ -11,6 +11,8 @@ Todas as variáveis estão descritas em `.env.example`. Nunca as escrevas no có
 
 ## 1. Pôr online
 
+**Recomendado: Railway.** Liga o repositório, junta um *Volume* em `/app/data` e gera um domínio com a porta 3000. O `Dockerfile` trata do resto: a base de dados fica no volume, o endereço é detetado e as tarefas automáticas correm sozinhas. Ativa as cópias de segurança do volume (*Backups*).
+
 1. **Base de dados.** Num servidor próprio (ou Docker) não é preciso nada: fica em `data/nightraid.db`. Faz cópias dessa pasta. Na Vercel, cria uma base libSQL (por exemplo na Turso) e define `DATABASE_URL` e `DATABASE_AUTH_TOKEN`. Sem ela, o site abre só para ver: não há contas nem painel.
 2. **Dono do painel.** Define `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Mudar a senha termina as sessões abertas.
 3. **Endereço.** Define `SITE_URL`, sem barra no fim.
@@ -35,15 +37,11 @@ Os métodos (cartões, M-Pesa, e-Mola) são os que a tua conta PaySuite tiver at
 | Emails: confirmações, senha esquecida, avisos | `RESEND_API_KEY`, `MAIL_FROM` | Nada é enviado; respondes pelo teu email |
 | Entrar com Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | O botão não aparece |
 | Assistente de compras | `ANTHROPIC_API_KEY` | O assistente não aparece; a pesquisa funciona na mesma |
-| Tarefas automáticas | `CRON_SECRET` | Não há lembretes de saco nem avisos de lançamento |
+| Tarefas automáticas na Vercel | `CRON_SECRET` | Não há lembretes de saco nem avisos de lançamento |
 
 **Google:** o endereço de retorno autorizado é `<SITE_URL>/api/auth/google/callback`.
 
-**Tarefas automáticas:** chama `/api/cron` de hora a hora com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Na Vercel, cria um Cron Job (o plano gratuito só permite uma vez por dia). Num servidor:
-
-```
-0 * * * * curl -s -H "Authorization: Bearer O_TEU_SEGREDO" https://omeudominio.com/api/cron
-```
+**Tarefas automáticas:** na Railway ou em Docker correm sozinhas de hora a hora, sem configurar nada. Noutros sítios, chama `/api/cron` de hora a hora com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Na Vercel, cria um Cron Job (o plano gratuito só permite uma vez por dia).
 
 ## 4. Usar o painel
 

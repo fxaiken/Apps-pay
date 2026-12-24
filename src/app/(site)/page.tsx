@@ -47,7 +47,7 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
       ) : wide ? (
         <Img src={wide} alt="" eager className="object-cover" />
       ) : pair.length ? (
-        <div className="absolute inset-x-0 top-0 h-[62%] lg:inset-y-0 lg:right-0 lg:left-[30%] lg:h-full">
+        <div className="absolute inset-x-0 top-9 h-[calc(100%-20.5rem)] lg:inset-y-0 lg:right-0 lg:left-[30%] lg:h-full">
           {pair.map((shot, i) => (
             <div key={shot.src} className={i ? "absolute top-[14%] right-[-14%] h-[88%] w-[78%] lg:top-[16%] lg:right-[-5%] lg:h-[84%] lg:w-[66%]" : "absolute top-0 left-[-14%] h-[88%] w-[78%] lg:top-[-2%] lg:left-0 lg:h-[84%] lg:w-[66%]"}><Img src={shot.src} alt={pick(lang, shot.alt)} eager sizes="(min-width:1024px) 48vw, 80vw" className="object-contain" /></div>
           ))}

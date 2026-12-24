@@ -24,8 +24,9 @@ async function Orders({ user, lang }: { user: User; lang: Lang }) {
   const t = tx(lang);
   // Com o email confirmado, juntam-se à conta as compras feitas como convidado.
   if (user.verified) await run("UPDATE orders SET user_id=? WHERE user_id IS NULL AND email=?", [user.id, user.email]);
-  const [orders, reviewed] = await Promise.all([userOrders(user.id), rows("SELECT product_id FROM reviews WHERE user_id=?", [user.id])]);
+  const [orders, reviewed] = await Promise.all([userOrders(user.id), rows("SELECT product_id,status FROM reviews WHERE user_id=?", [user.id])]);
   const done = new Set(reviewed.map((r) => String(r.product_id)));
+  const waiting = new Set(reviewed.filter((r) => r.status === "pending").map((r) => String(r.product_id)));
   if (!orders.length) return <div className="flex flex-col items-start gap-6"><p className="lead">{t("Ainda não há encomendas nesta conta.", "No orders on this account yet.")}</p><L href="/shop" className="btn">{t("Ir à loja", "Go to the shop")}</L></div>;
   return (
     <ul>
@@ -46,6 +47,7 @@ async function Orders({ user, lang }: { user: User; lang: Lang }) {
               ))}
             </ul>
             {o.tracking && <p className="mt-4">{t("Seguimento", "Tracking")}: {/^https:\/\//.test(o.tracking) ? <a href={o.tracking} className="link" rel="noopener" target="_blank">{o.tracking}</a> : <strong>{o.tracking}</strong>}</p>}
+            {o.data.items.some((i) => waiting.has(i.id)) && <p role="status" className="quiet mt-4">{t("Obrigado. A tua avaliação fica visível depois de verificada.", "Thank you. Your review goes live once it’s checked.")}</p>}
             {o.payment === "paid" && o.status === "delivered" && products.map((p) => (
               <details key={p.id} className="mt-4">
                 <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center">{t("Avaliar", "Review")} {p.name}</summary>

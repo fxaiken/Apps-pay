@@ -43,3 +43,11 @@ export const ARTICLES: Record<string, Bi> = {
   news: { pt: "Notícias", en: "News" },
   exclusive: { pt: "Exclusivos", en: "Exclusives" },
 };
+
+export function countryName(code: string, lang: Lang): string {
+  try {
+    return new Intl.DisplayNames([lang === "pt" ? "pt-PT" : "en-GB"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

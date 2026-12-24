@@ -54,7 +54,7 @@ function Line({ line }: { line: QuoteLine }) {
   const set = (qty: number) => setBag(qty < 1 ? bag.filter((i) => !same(i)) : bag.map((i) => (same(i) ? { ...i, qty } : i)));
   return (
     <li className="line flex gap-4 border-b py-5">
-      <L href={`/shop/${line.id}?c=${line.sku}`} onClick={() => setBagOpen(false)} className="relative block size-28 shrink-0 bg-[#e4dccb]">
+      <L href={`/shop/${line.id}?c=${line.sku}`} aria-label={line.name} onClick={() => setBagOpen(false)} className="relative block size-28 shrink-0 bg-[#e4dccb]">
         <Img src={line.image} alt="" sizes="112px" className="object-contain p-1.5" />
       </L>
       <div className="flex min-w-0 flex-1 flex-col">

@@ -47,9 +47,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Params 
       <h1 className={q ? "wide wide-lg" : "bone bone-lg"}>{q ? t(`“${q}”`, `“${q}”`) : "SHOP"}</h1>
       <ShopFilters groups={groups} current={{ q, type, collection, color, size, sort, stock }} count={found.length} />
       {found.length ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-10 lg:grid-cols-3 lg:gap-x-5 lg:gap-y-16">
+        <><h2 className="sr-only">{t("Peças", "Pieces")}</h2><div className="grid grid-cols-2 gap-x-3 gap-y-10 lg:grid-cols-3 lg:gap-x-5 lg:gap-y-16">
           {found.map((p, i) => <ProductTile key={p.id} product={p} lang={lang} eager={i < 2} />)}
-        </div>
+        </div></>
       ) : (
         <div className="flex max-w-xl flex-col items-start gap-6 py-12">
           <p className="lead">{t("Não há nada assim na loja. Experimenta tirar um filtro ou procurar só pela peça.", "Nothing like that in the shop. Try removing a filter, or search for just the item.")}</p>

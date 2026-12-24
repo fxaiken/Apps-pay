@@ -39,7 +39,7 @@ export default async function DropPage({ params }: Props) {
           {waiting ? <><Countdown to={page.startsAt} className="mt-8" /><Notify topic={episode ? `episode:${episode.id}` : "newsletter"} className="mt-8" /></> : episode && <L href={`/episodes/${episode.id}`} className="btn mt-8">{t("Ver o episódio", "See the episode")}</L>}
         </div>
       </header>
-      {products.length > 0 && <section className="tone tone-cream pad py-16 lg:py-24"><EditorialGrid products={products} lang={lang} /></section>}
+      {products.length > 0 && <section className="tone tone-cream pad py-16 lg:py-24"><h2 className="sr-only">{t("Peças", "Pieces")}</h2><EditorialGrid products={products} lang={lang} /></section>}
     </>
   );
 }

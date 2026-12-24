@@ -133,7 +133,7 @@ export function Header({ collections, languages, banner, assistant, minimal }: H
             path === "/collections" ? (
               <span key={path} className="flex items-center" onMouseEnter={() => setMega(true)}>
                 <L href={path} aria-current={active(path) ? "page" : undefined} onClick={() => setMega(false)} className={cn("inline-flex min-h-11 items-center underline-offset-8 hover:underline", active(path) && "underline")}>{name}</L>
-                <button type="button" aria-expanded={mega} aria-controls="mega" onClick={() => setMega(!mega)} className="min-h-11 cursor-pointer px-1.5" aria-label={t("Mostrar coleções", "Show collections")}>{mega ? "−" : "+"}</button>
+                <button type="button" aria-expanded={mega} aria-controls="mega" onClick={() => setMega(!mega)} className="min-h-11 min-w-7 cursor-pointer" aria-label={t("Mostrar coleções", "Show collections")}>{mega ? "−" : "+"}</button>
               </span>
             ) : (
               <L key={path} href={path} aria-current={active(path) ? "page" : undefined} onMouseEnter={() => setMega(false)} className={cn("inline-flex min-h-11 items-center underline-offset-8 hover:underline", active(path) && "underline")}>{name}</L>

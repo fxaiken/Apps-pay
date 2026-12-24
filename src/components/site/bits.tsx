@@ -15,7 +15,10 @@ export function L({ href, ...props }: Omit<ComponentProps<typeof Link>, "href"> 
 }
 
 export function Img({ src, alt, className, sizes = "100vw", eager }: { src: string; alt: string; className?: string; sizes?: string; eager?: boolean }) {
-  return <Image src={src} alt={alt} fill sizes={sizes} unoptimized={src.endsWith(".svg")} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} className={className} />;
+  // Uma fotografia que não carrega deixa o fundo limpo em vez do ícone partido do navegador.
+  const [broken, setBroken] = useState("");
+  if (broken === src) return alt ? <span className="sr-only">{alt}</span> : null;
+  return <Image ref={(el) => { if (el?.complete && !el.naturalWidth && el.currentSrc) setBroken(src); }} onError={() => setBroken(src)} src={src} alt={alt} fill sizes={sizes} unoptimized={src.endsWith(".svg")} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} className={className} />;
 }
 
 export function Price({ mzn, was, className }: { mzn: number | null; was?: number | null; className?: string }) {

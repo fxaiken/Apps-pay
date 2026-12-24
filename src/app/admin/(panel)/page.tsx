@@ -23,12 +23,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ["Assistente de compras", Boolean(process.env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"], ["Tarefas automáticas", Boolean(process.env.CRON_SECRET), "CRON_SECRET"],
   ];
   const pct = (n: number) => (m.visitors ? `${((n / m.visitors) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—");
-  const todo: [number, string, string][] = [[m.open, "encomendas pagas por enviar", "/admin/orders?ver=open"], [m.mismatch, "pagamentos com valor a verificar", "/admin/orders?ver=pending"], [m.returns, "devoluções por responder", "/admin/returns"], [m.reviews, "avaliações por verificar", "/admin/reviews"], [m.messages, "mensagens por responder", "/admin/messages"]];
+  const todo: [number, string, string][] = [[m.open, "Encomendas pagas por enviar", "/admin/orders?ver=open"], [m.mismatch, "Pagamentos com valor a verificar", "/admin/orders?ver=pending"], [m.returns, "Devoluções por responder", "/admin/returns"], [m.reviews, "Avaliações por verificar", "/admin/reviews"], [m.messages, "Mensagens por responder", "/admin/messages"]];
   const waiting = todo.filter(([n]) => n);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3"><h1>Resumo</h1><nav aria-label="Período" className="flex gap-4">{SPANS.map((s) => <Link key={s} href={`/admin?dias=${s}`} aria-current={s === span ? "page" : undefined} className={s === span ? "font-semibold" : "link"}>{s} dias</Link>)}</nav></div>
-      <section className="box"><h2>Por tratar</h2>{waiting.length ? <ul className="mt-2">{waiting.map(([n, text, to]) => <li key={to + text}><Link href={to} className="link inline-block py-1"><strong>{n}</strong> {text}</Link></li>)}</ul> : <p className="mt-2">Está tudo em dia.</p>}</section>
+      <section className="box"><h2>Por tratar</h2>{waiting.length ? <ul className="mt-2">{waiting.map(([n, text, to]) => <li key={to + text}><Link href={to} className="link inline-block py-1">{text}: <strong>{n}</strong></Link></li>)}</ul> : <p className="mt-2">Está tudo em dia.</p>}</section>
       <section className="box">
         <dl className="mb-6 grid grid-cols-2 gap-5 md:grid-cols-4">
           {([["Receita", money(m.revenue)], ["Vendas pagas", m.sales], ["Visitantes por dia, somados", m.visitors], ["Conversão", pct(m.sales)], ["Puseram no saco", pct(m.bags)], ["Chegaram ao checkout", pct(m.checkouts)], ["Sacos abandonados", `${m.abandoned} (${money(m.abandonedValue)})`], ["Encomendas por pagar", m.unpaid]] as const).map(([name, value]) => <div key={name}><dt className="quiet text-sm">{name}</dt><dd className="text-xl font-semibold">{value}</dd></div>)}

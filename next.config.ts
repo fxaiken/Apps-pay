@@ -10,6 +10,8 @@ const security = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // As encomendas e a base de dados local nunca entram no pacote de produção.
+  outputFileTracingExcludes: { "/**": ["./data/**/*"] },
   poweredByHeader: false,
   serverExternalPackages: ["@libsql/client", "libsql"],
   images: {

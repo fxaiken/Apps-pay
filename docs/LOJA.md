@@ -1,31 +1,62 @@
-# Loja e checkout
+# NIGHTRAID: guia do site
 
 | Página | Endereço |
 |---|---|
-| Loja | `/` |
-| Checkout de um artigo (link para o Instagram) | `/checkout?item=bone-01` ou `/checkout?item=tshirt-01&size=M` |
-| Regresso do pagamento | `/checkout/obrigado` |
+| Site público | `/` (inglês em `/en`) |
+| Painel | `/admin` |
+| Checkout direto (link para o Instagram) | `/checkout?item=bone-01` ou `/checkout?item=tshirt-01&size=M` |
+| Analisador de Instagram | `/analisador` |
 
-## 1. Pôr a tua marca
+Todas as variáveis estão descritas em `.env.example`. Nunca as escrevas no código.
 
-Edita `src/lib/store/config.ts`: nome, logótipo, artigos, preços, tamanhos, esgotados e custos de entrega.
-A letra dos títulos e artigos está em `src/fonts/nightraid.woff2` e é gerada por `scripts/build-nightraid-font.py`.
-Põe as imagens em `public/loja/`. Os artigos incluídos são exemplos: troca-os antes de publicar.
+## 1. Pôr online
 
-## 2. Ligar o PaySuite
+1. **Base de dados.** Num servidor próprio (ou Docker) não é preciso nada: fica em `data/nightraid.db`. Faz cópias dessa pasta. Na Vercel, cria uma base libSQL (por exemplo na Turso) e define `DATABASE_URL` e `DATABASE_AUTH_TOKEN`. Sem ela, o site abre só para ver: não há contas nem painel.
+2. **Dono do painel.** Define `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Mudar a senha termina as sessões abertas.
+3. **Endereço.** Define `SITE_URL`, sem barra no fim.
+
+O conteúdo inicial (`src/lib/store/seed.ts`) entra na base de dados uma única vez. Depois manda o painel.
+
+## 2. Pagamentos (PaySuite)
 
 Precisas de uma conta **empresarial**; as pessoais não têm API.
 
-1. No painel do PaySuite, em *Settings > API Access*, cria o token → `PAYSUITE_TOKEN`.
-2. Copia o segredo dos webhooks → `PAYSUITE_WEBHOOK_SECRET`.
-3. Define `SITE_URL` com o endereço público do site.
+1. Em *Settings > API Access*, cria o token e guarda-o em `PAYSUITE_TOKEN`.
+2. Copia o segredo dos webhooks para `PAYSUITE_WEBHOOK_SECRET`.
 
-Enquanto faltar o token ou o segredo, o checkout mostra "pagamento temporariamente indisponível" e o botão fica desligado.
+Sem as duas, o checkout diz que o pagamento está indisponível e o botão fica desligado. Uma encomenda só passa a **Paga** com a confirmação do PaySuite. Se o valor recebido for menor, fica **Valor a verificar**. Os reembolsos fazem-se no PaySuite; o painel só os regista.
 
-## 3. Receber as encomendas
+Os métodos (cartões, M-Pesa, e-Mola) são os que a tua conta PaySuite tiver ativos. Apple Pay e Google Pay dependem do fornecedor de pagamentos. A cobrança é sempre em meticais; EUR e USD são indicativos.
 
-Num servidor próprio, sem mais nada, ficam em `data/orders.jsonl`. Com Docker, monta um volume em `/app/data`.
-**Na Vercel** é preciso `ORDERS_WEBHOOK_URL`. Podes usar uma folha do Google:
+## 3. Outras ligações
+
+| Para quê | Variáveis | Sem elas |
+|---|---|---|
+| Emails: confirmações, senha esquecida, avisos | `RESEND_API_KEY`, `MAIL_FROM` | Nada é enviado; respondes pelo teu email |
+| Entrar com Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | O botão não aparece |
+| Assistente de compras | `ANTHROPIC_API_KEY` | O assistente não aparece; a pesquisa funciona na mesma |
+| Tarefas automáticas | `CRON_SECRET` | Não há lembretes de saco nem avisos de lançamento |
+
+**Google:** o endereço de retorno autorizado é `<SITE_URL>/api/auth/google/callback`.
+
+**Tarefas automáticas:** chama `/api/cron` de hora a hora com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Na Vercel, cria um Cron Job (o plano gratuito só permite uma vez por dia). Num servidor:
+
+```
+0 * * * * curl -s -H "Authorization: Bearer O_TEU_SEGREDO" https://omeudominio.com/api/cron
+```
+
+## 4. Usar o painel
+
+- **Lançar um episódio:** cria os artigos, junta-os ao episódio e define data e hora (hora de Maputo). O episódio abre sozinho e até lá ninguém pode comprar esses artigos. *Acesso antecipado* abre mais cedo para quem tem conta.
+- **Blackout:** Definições > MODO BLACKOUT. A página inicial fica só com o logótipo, a contagem e a inscrição, e volta sozinha na hora marcada com o episódio que escolheres.
+- **Stock:** Inventário. Uma casa vazia não é contada; `0` esgota o tamanho. O stock fica reservado durante duas horas enquanto o cliente paga.
+- **Vender noutro país:** cria um destino em Entregas com o código do país (PT, ZA).
+- **Vídeos:** aloja o ficheiro fora do site e cola o endereço `https://…mp4`.
+- **Equipa:** cada pessoa tem a sua conta e só vê as áreas que lhe deres.
+
+## 5. Folha do Google (opcional)
+
+Se já usavas a folha, continua a funcionar com o mesmo código. As novas encomendas podem trazer vários artigos na mesma linha.
 
 1. Cria uma folha em <https://sheets.new> e abre **Extensões → Apps Script**.
 2. Cola o código abaixo e escolhe **Implementar → Nova implementação → App Web**, *Executar como: eu*, *Acesso: qualquer pessoa*.
@@ -68,10 +99,8 @@ function reply(o) {
 }
 ```
 
-Envia só as encomendas com estado **PAGO** (ou, no ficheiro, com um registo `payment.success` da mesma referência).
-
 ## Notas
 
-- O preço é sempre calculado no servidor.
-- Não há contagem de stock: marca `soldOut: true` quando um artigo acabar.
-- `APP_PASSWORD` protege o analisador (`/analisador`), mas não a loja. Sem ela, qualquer pessoa pode abri-lo.
+- O preço, os portes, os descontos e o stock são sempre calculados no servidor.
+- A letra dos nomes está em `src/fonts/nightraid.woff2` e é gerada por `scripts/build-nightraid-font.py`.
+- `APP_PASSWORD` protege só o analisador. Sem ela, qualquer pessoa pode abri-lo.

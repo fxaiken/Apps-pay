@@ -68,11 +68,13 @@ select.field { background: var(--bg); }
 .shot img { transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s; }
 .group:hover .shot-zoom img { transform: scale(1.025); }
 
-.snap { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-.snap::-webkit-scrollbar { display: none; }
-.snap > * { scroll-snap-align: start; flex: none; }
+@layer components {
+  .snap { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .snap::-webkit-scrollbar { display: none; }
+  .snap > * { scroll-snap-align: start; flex: none; }
+}
 
-.nr dialog { color: inherit; max-width: none; max-height: none; }
+.nr dialog { color: var(--fg); max-width: none; max-height: none; }
 .nr dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .drawer { margin: 0 0 0 auto; height: 100dvh; width: min(100vw, 30rem); }
 .sheet { margin: 0; width: 100vw; height: 100dvh; }

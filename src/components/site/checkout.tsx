@@ -2,14 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { OrderError } from "@/lib/store/order";
-import { money, pick } from "@/lib/store/i18n";
+import { countryName, money, pick } from "@/lib/store/i18n";
 import type { Address, CartLine, Zone } from "@/lib/store/types";
 import { PromoField, promoText } from "./bag";
 import { Img, L, useMounted } from "./bits";
 import { Field } from "./form";
 import { cartId, track, useSite } from "./state";
 import { useQuote } from "./use-quote";
-import { countryName } from "./zones";
 
 type Failure = OrderError | "PAYMENT_FAILED" | "TOO_MANY";
 /** Destino que é também uma cidade: o campo fica preenchido e bloqueado. */

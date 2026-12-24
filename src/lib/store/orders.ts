@@ -33,6 +33,13 @@ export async function getOrder(id: string): Promise<Order | undefined> {
   return row && toOrder(row);
 }
 
+/** null se a base de dados não estiver ligada ou não conhecer o pagamento. */
+export async function orderByPayment(paymentId: string): Promise<Order | null> {
+  if (!(await getDb())) return null;
+  const row = await one("SELECT * FROM orders WHERE payment_id=?", [paymentId]);
+  return row ? toOrder(row) : null;
+}
+
 export const userOrders = async (userId: string) => (await rows("SELECT * FROM orders WHERE user_id=? AND payment!='failed' ORDER BY created_at DESC", [userId])).map(toOrder);
 
 export async function listOrders(filter: string, limit = 200): Promise<Order[]> {

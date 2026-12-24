@@ -1,17 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { Lang, Zone } from "@/lib/store/types";
+import { countryName } from "@/lib/store/i18n";
+import type { Zone } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { useSite } from "./state";
-
-export function countryName(code: string, lang: Lang): string {
-  try {
-    return new Intl.DisplayNames([lang === "pt" ? "pt-PT" : "en-GB"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
 
 /** País e destino numa só escolha quando só se entrega num país; em duas quando há vários. */
 export function ZoneSelect({ zones, className }: { zones: Zone[]; className?: string }) {

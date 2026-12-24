@@ -11,7 +11,7 @@ export function ProductTile({ product, lang, className, sizes = "(min-width:1024
   const note = product.status === "archived" ? (pt ? "Arquivo" : "Archive") : product.soldOut ? (pt ? "Esgotado" : "Sold out") : !product.buyable ? (pt ? "Brevemente" : "Coming soon") : "";
   return (
     <article className={cn("group flex flex-col", className)}>
-      <L href={`/shop/${product.id}`} className="block flex-1">
+      <L href={`/shop/${product.id}`} className={cn("block", large && "flex-1")}>
         <div className={cn("shot reveal bg-[#e4dccb]", large ? "h-full min-h-[22rem] max-lg:aspect-square max-lg:min-h-0" : "aspect-[4/5]")}>
           {first && <Img src={first.src} alt={pick(lang, first.alt)} sizes={sizes} eager={eager} className={cn(first.src.endsWith(".svg") ? "object-contain p-[14%]" : "object-cover", second && "group-hover:opacity-0")} />}
           {second && <Img src={second.src} alt="" sizes={sizes} className="object-cover opacity-0 group-hover:opacity-100" />}

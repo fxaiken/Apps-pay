@@ -120,7 +120,7 @@ export default async function CollectionPage({ params }: Props) {
           {rest.length > 0 && <div className="lead prose-nr lg:col-span-4 lg:col-start-9 lg:self-end">{rest.map((p) => <p key={p}>{p}</p>)}</div>}
         </section>
       )}
-      {products.length > 0 && <section className="pad pb-20 lg:pb-28" aria-label={t("Peças", "Pieces")}><EditorialGrid products={products} lang={lang} /></section>}
+      {products.length > 0 && <section className="pad pb-20 lg:pb-28" aria-label={t("Peças", "Pieces")}><h2 className="sr-only">{t("Peças", "Pieces")}</h2><EditorialGrid products={products} lang={lang} /></section>}
       {c.gallery.length > 0 && c.art !== "paradise" && (
         <section className="grid gap-1 pb-20 sm:grid-cols-2" aria-label={t("Fotografias", "Photographs")}>
           {c.gallery.map((s, i) => <div key={s.src} className={cn("shot reveal aspect-[4/5]", i % 3 === 0 && "sm:col-span-2 sm:aspect-[16/9]")}><Img src={s.src} alt={pick(lang, s.alt)} className="object-cover" /></div>)}

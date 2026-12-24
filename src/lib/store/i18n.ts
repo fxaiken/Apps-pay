@@ -1,8 +1,10 @@
-import type { Bi, Currency, Lang } from "./types";
+import type { Bi, Currency, Lang, Shot } from "./types";
 
 export const pick = (lang: Lang, text: Bi | undefined): string => (text ? text[lang] || text.pt || text.en : "");
 export const tx = (lang: Lang) => (pt: string, en: string) => (lang === "pt" ? pt : en);
 export const href = (lang: Lang, path: string) => (lang === "en" ? `/en${path === "/" ? "" : path}` || "/en" : path);
+/** Frente e costas mostram a peça inteira; detalhe e lifestyle enchem a moldura. */
+export const fit = (shot: Shot) => (shot.src.endsWith(".svg") ? "object-contain p-[14%]" : shot.view === "front" || shot.view === "back" ? "object-contain p-[3%]" : "object-cover");
 export const locale = (lang: Lang) => (lang === "pt" ? "pt-PT" : "en-GB");
 
 export type Rates = Partial<Record<Currency, number>>;

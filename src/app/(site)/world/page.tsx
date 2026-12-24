@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Img, L } from "@/components/site/bits";
 import { Cover } from "@/components/site/cover";
-import { ARTICLES, day, pick, tx } from "@/lib/store/i18n";
+import { ARTICLES, day, fit, pick, tx } from "@/lib/store/i18n";
 import { getLang, getStore } from "@/lib/store/request";
 import { pageMeta } from "@/lib/store/seo";
 import type { ArticleKind } from "@/lib/store/types";
@@ -50,7 +50,7 @@ export default async function WorldPage({ searchParams }: { searchParams: Promis
       {!kind && feature && photo && (
         <article className="grid lg:grid-cols-2">
           <div className="grid grid-cols-2 gap-px">
-            {photo.variants.flatMap((v) => v.images).slice(0, 4).map((s, i) => <div key={s.src} className="shot aspect-square lg:aspect-auto lg:min-h-[24rem]"><Img src={s.src} alt={pick(lang, s.alt)} eager={i < 2 && !shown.length} sizes="(min-width:1024px) 25vw, 50vw" className="object-cover" /></div>)}
+            {photo.variants.flatMap((v) => v.images).slice(0, 4).map((s, i) => <div key={s.src} className="shot aspect-square lg:aspect-auto lg:min-h-[24rem]" style={{ background: [feature.accent, feature.accent2, "#e4dccb", "#cfc6b2"][i] }}><Img src={s.src} alt={pick(lang, s.alt)} eager={i < 2 && !shown.length} sizes="(min-width:1024px) 25vw, 50vw" className={fit(s)} /></div>)}
           </div>
           <div className="pad flex flex-col justify-center gap-6 py-14 lg:py-24">
             <h2 className="wide wide-lg">{pick(lang, feature.tagline)}</h2>

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductView } from "@/lib/store/content";
-import { href, pick } from "@/lib/store/i18n";
+import { fit, href, pick } from "@/lib/store/i18n";
 import type { Shot, View } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { useDialog } from "./bag";
@@ -144,7 +144,7 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
         <section aria-label={t("Fotografias", "Photos")} key={variant.sku} className={cn("fade snap lg:grid lg:gap-1 lg:overflow-visible", shots.length + (variant.video ? 1 : 0) > 1 ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
           {shots.map((shot, i) => (
             <button key={shot.src} type="button" onClick={() => setZoom(i)} className={cn("shot aspect-[4/5] w-[88vw] cursor-zoom-in bg-[#e4dccb] lg:w-auto", shots.length === 1 && "w-full lg:aspect-auto lg:h-[calc(100dvh-var(--bar))]", shots.length > 1 && shots.length % 2 === 1 && i === 0 && "lg:col-span-2")}>
-              <Img src={shot.src} alt={pick(lang, shot.alt)} eager={i === 0} sizes="(min-width:1024px) 40vw, 90vw" className={shot.src.endsWith(".svg") ? "object-contain p-[14%]" : "object-cover"} />
+              <Img src={shot.src} alt={pick(lang, shot.alt)} eager={i === 0} sizes="(min-width:1024px) 40vw, 90vw" className={fit(shot)} />
               <span className="absolute bottom-3 left-4 text-sm text-[#0b0a08]">{viewName(shot.view, t)}</span>
               <span className="sr-only">. {t("Ampliar", "Enlarge")}</span>
             </button>

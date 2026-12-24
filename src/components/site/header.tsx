@@ -98,6 +98,8 @@ export function Header({ collections, languages, banner, assistant, minimal }: H
   const pathname = usePathname().replace(/^\/en(?=\/|$)/, "") || "/";
   const dialog = useDialog(menu, () => setMenu(false));
   const box = useRef<HTMLDivElement>(null);
+  // O rato já abre o menu ao entrar: o clique logo a seguir não o pode fechar.
+  const hoverAt = useRef(-Infinity);
   const count = bag.reduce((n, i) => n + i.qty, 0);
 
   useEffect(() => {
@@ -131,9 +133,9 @@ export function Header({ collections, languages, banner, assistant, minimal }: H
         <nav aria-label={t("Principal", "Main")} className="hidden flex-1 justify-center gap-6 text-[0.8125rem] font-semibold lg:flex xl:gap-8">
           {NAV.map(([path, name]) =>
             path === "/collections" ? (
-              <span key={path} className="flex items-center" onMouseEnter={() => setMega(true)}>
+              <span key={path} className="flex items-center" onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; hoverAt.current = e.timeStamp; setMega(true); }}>
                 <L href={path} aria-current={active(path) ? "page" : undefined} onClick={() => setMega(false)} className={cn("inline-flex min-h-11 items-center underline-offset-8 hover:underline", active(path) && "underline")}>{name}</L>
-                <button type="button" aria-expanded={mega} aria-controls="mega" onClick={() => setMega(!mega)} className="min-h-11 min-w-7 cursor-pointer" aria-label={t("Mostrar coleções", "Show collections")}>{mega ? "−" : "+"}</button>
+                <button type="button" aria-expanded={mega} aria-controls="mega" onClick={(e) => setMega(e.timeStamp - hoverAt.current < 600 || !mega)} className="min-h-11 min-w-7 cursor-pointer" aria-label={t("Mostrar coleções", "Show collections")}>{mega ? "−" : "+"}</button>
               </span>
             ) : (
               <L key={path} href={path} aria-current={active(path) ? "page" : undefined} onMouseEnter={() => setMega(false)} className={cn("inline-flex min-h-11 items-center underline-offset-8 hover:underline", active(path) && "underline")}>{name}</L>

@@ -1,5 +1,5 @@
 import type { ProductView } from "@/lib/store/content";
-import { pick } from "@/lib/store/i18n";
+import { fit, pick } from "@/lib/store/i18n";
 import type { Lang } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { FavButton, Img, L, Price } from "./bits";
@@ -13,8 +13,8 @@ export function ProductTile({ product, lang, className, sizes = "(min-width:1024
     <article className={cn("group flex flex-col", className)}>
       <L href={`/shop/${product.id}`} className={cn("block", large && "flex-1")}>
         <div className={cn("shot reveal bg-[#e4dccb]", large ? "h-full min-h-[22rem] max-lg:aspect-square max-lg:min-h-0" : "aspect-[4/5]")}>
-          {first && <Img src={first.src} alt={pick(lang, first.alt)} sizes={sizes} eager={eager} className={cn(first.src.endsWith(".svg") ? "object-contain p-[14%]" : "object-cover", second && "group-hover:opacity-0")} />}
-          {second && <Img src={second.src} alt="" sizes={sizes} className="object-cover opacity-0 group-hover:opacity-100" />}
+          {first && <Img src={first.src} alt={pick(lang, first.alt)} sizes={sizes} eager={eager} className={cn(fit(first), second && "group-hover:opacity-0")} />}
+          {second && <Img src={second.src} alt="" sizes={sizes} className={cn(fit(second), "opacity-0 group-hover:opacity-100")} />}
         </div>
       </L>
       <div className="flex items-start justify-between gap-4 pt-3">

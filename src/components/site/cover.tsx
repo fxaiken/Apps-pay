@@ -114,7 +114,7 @@ function drawing(art: Art, a: string, b: string, bg: string) {
  */
 export function Cover({ src, alt = "", collection, className, sizes, eager, contain }: { src?: string; alt?: string; collection?: Pick<Collection, "art" | "accent" | "accent2" | "bg">; className?: string; sizes?: string; eager?: boolean; contain?: boolean }) {
   return (
-    <div className={cn("shot", className)}>
+    <div className={cn("shot", className)} style={src && collection ? { background: collection.accent2 } : undefined}>
       {src ? (
         <Img src={src} alt={alt} sizes={sizes} eager={eager} className={contain ? "object-contain" : "object-cover"} />
       ) : (

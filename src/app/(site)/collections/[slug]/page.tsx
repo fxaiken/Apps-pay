@@ -5,7 +5,7 @@ import { Cover } from "@/components/site/cover";
 import { EpisodeRow } from "@/components/site/episode";
 import { EditorialGrid } from "@/components/site/tile";
 import type { Store } from "@/lib/store/content";
-import { href, pick, tx } from "@/lib/store/i18n";
+import { fit, href, pick, tx } from "@/lib/store/i18n";
 import { getLang, getStore } from "@/lib/store/request";
 import { pageMeta } from "@/lib/store/seo";
 import type { Collection, Lang, Shot } from "@/lib/store/types";
@@ -47,9 +47,9 @@ function Opening({ c, lang, shots }: { c: Collection; lang: Lang; shots: Shot[] 
           <p className="lead mt-5 max-w-sm">{tagline}</p>
         </div>
         <ul className="grid grid-cols-2 gap-3 lg:col-span-7 lg:gap-4">
-          {shots.slice(0, 4).map((s, i) => (
+          {[...shots.slice(2, 4), ...shots.slice(0, 2)].map((s, i) => (
             <li key={s.src} className={cn("bg-white p-2 pb-8 lg:p-3 lg:pb-12", i % 2 && "translate-y-6")}>
-              <div className="shot aspect-square"><Img src={s.src} alt={pick(lang, s.alt)} eager={i < 2} sizes="(min-width:1024px) 28vw, 45vw" className="object-cover" /></div>
+              <div className="shot aspect-square" style={{ background: [c.accent, c.accent2, "#e4dccb", "#cfc6b2"][i] }}><Img src={s.src} alt={pick(lang, s.alt)} eager={i < 2} sizes="(min-width:1024px) 28vw, 45vw" className={fit(s)} /></div>
             </li>
           ))}
         </ul>

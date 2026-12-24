@@ -4,7 +4,7 @@ const bi = (pt: string, en: string): Bi => ({ pt, en });
 const none = bi("", "");
 
 const SIZES = ["S", "M", "L", "XL", "XXL"];
-const FILES = "https://cdn.shopify.com/s/files/1/0855/0429/5156/files/nightraid-paradise-quarter-zip";
+const FILES = "/products/paradise-quarter-zip";
 
 const productBase = {
   compareAt: null, sizes: [], sizeChart: [], fabric: none, fit: none, care: none, pairs: [], releasedAt: "", membersOnly: false,
@@ -32,15 +32,15 @@ const products: Product[] = [
       {
         sku: "paradise-qz-white", name: bi("Branco", "White"), hex: "#f2f0ea", soldOut: false, video: "",
         images: [
-          { src: `${FILES}-white-front.jpg`, view: "front", alt: bi("Paradise Quarter-Zip branco, frente", "Paradise Quarter-Zip in white, front") },
-          { src: `${FILES}-white-back.jpg`, view: "back", alt: bi("Paradise Quarter-Zip branco, costas", "Paradise Quarter-Zip in white, back") },
+          { src: `${FILES}-white-front.webp`, view: "front", alt: bi("Paradise Quarter-Zip branco, frente", "Paradise Quarter-Zip in white, front") },
+          { src: `${FILES}-white-back.webp`, view: "back", alt: bi("Paradise Quarter-Zip branco, costas", "Paradise Quarter-Zip in white, back") },
         ],
       },
       {
         sku: "paradise-qz-black", name: bi("Preto", "Black"), hex: "#111111", soldOut: false, video: "",
         images: [
-          { src: `${FILES}-black-front.jpg`, view: "front", alt: bi("Paradise Quarter-Zip preto, frente", "Paradise Quarter-Zip in black, front") },
-          { src: `${FILES}-black-back.jpg`, view: "back", alt: bi("Paradise Quarter-Zip preto, costas", "Paradise Quarter-Zip in black, back") },
+          { src: `${FILES}-black-front.webp`, view: "front", alt: bi("Paradise Quarter-Zip preto, frente", "Paradise Quarter-Zip in black, front") },
+          { src: `${FILES}-black-back.webp`, view: "back", alt: bi("Paradise Quarter-Zip preto, costas", "Paradise Quarter-Zip in black, back") },
         ],
       },
     ],

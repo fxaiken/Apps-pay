@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Film, Img, L, Notify, TitleFilm } from "@/components/site/bits";
-import { Cover, isTitleFilm, titleFont } from "@/components/site/cover";
+import { Cover, isTitleFilm, plain } from "@/components/site/cover";
 import { EpisodeRow } from "@/components/site/episode";
 import { EditorialGrid } from "@/components/site/tile";
 import type { Store } from "@/lib/store/content";
@@ -39,7 +39,7 @@ function Opening({ c, lang, shots }: { c: Collection; lang: Lang; shots: Shot[] 
   if (c.art === "champion") {
     return (
       <header className="relative overflow-hidden">
-        {media ?? <Cover src={c.cover} collection={c} eager className="!absolute inset-0" />}
+        {media ?? <Cover src={c.cover} collection={c} own eager className="!absolute inset-0" />}
         <div className="pad relative flex min-h-[calc(92svh-var(--bar))] flex-col justify-end pb-10">
           <h1 className="w-fit bg-[var(--fg)] px-[0.25em] py-[0.12em] text-[clamp(2.4rem,10vw,10.5rem)] leading-[0.92] font-black tracking-[-0.045em] text-[var(--bg)] [font-stretch:125%]"><span className="block -skew-x-6">WORLD</span><span className="block -skew-x-6">CHAMPION</span></h1>
           <p className="lead mt-5 w-fit max-w-xl bg-[var(--bg)] px-4 py-2 font-semibold">{tagline}</p>
@@ -70,7 +70,7 @@ function Opening({ c, lang, shots }: { c: Collection; lang: Lang; shots: Shot[] 
     return (
       <header className="pad flex min-h-[calc(96svh-var(--bar))] items-center py-10">
         <div className="mx-auto grid w-full max-w-7xl border-2 border-[var(--fg)] md:grid-cols-[1fr_1.35fr]">
-          <div className="relative min-h-[42svh] md:min-h-[68svh]">{media ?? <Cover src={c.cover} collection={c} eager sizes="(min-width:768px) 45vw, 100vw" className="!absolute inset-0" />}</div>
+          <div className="relative min-h-[42svh] md:min-h-[68svh]">{media ?? <Cover src={c.cover} collection={c} own eager sizes="(min-width:768px) 45vw, 100vw" className="!absolute inset-0" />}</div>
           <div className="flex flex-col justify-between gap-12 border-t-2 border-[var(--fg)] p-6 md:border-t-0 md:border-l-2 lg:p-10">
             <p className="lead max-w-sm">{tagline}</p>
             <h1 className="bone text-[clamp(2.5rem,8.4vw,8rem)]">{c.name}</h1>
@@ -83,13 +83,13 @@ function Opening({ c, lang, shots }: { c: Collection; lang: Lang; shots: Shot[] 
     return (
       <header className="grid lg:min-h-[calc(100svh-var(--bar))] lg:grid-cols-2">
         <div className="pad flex flex-col justify-between gap-16 py-10 lg:py-14"><p className="lead max-w-xs">{tagline}</p><h1 className="bone text-[clamp(4rem,17vw,16rem)] lg:relative lg:z-10 lg:w-max">{c.name}</h1></div>
-        <div className="relative min-h-[70svh]">{media ?? <Cover src={c.cover} collection={c} eager sizes="(min-width:1024px) 50vw, 100vw" className="!absolute inset-0" />}</div>
+        <div className="relative min-h-[70svh]">{media ?? <Cover src={c.cover} collection={c} own eager sizes="(min-width:1024px) 50vw, 100vw" className="!absolute inset-0" />}</div>
       </header>
     );
   }
   return (
     <header className="relative overflow-hidden">
-      {media ?? <Cover src={c.cover} collection={c} eager className="!absolute inset-0" />}
+      {media ?? <Cover src={c.cover} collection={c} own eager className="!absolute inset-0" />}
       <div className="pad relative flex min-h-[calc(100svh-var(--bar))] flex-col justify-end pb-10">
         {/* Uma placa da cor da coleção garante leitura sobre qualquer imagem. */}
         <div className="-mx-[var(--pad)] -mb-10 bg-[var(--bg)] px-[var(--pad)] pt-6 pb-10 lg:mr-auto lg:w-fit lg:pr-14">
@@ -118,7 +118,7 @@ export default async function CollectionPage({ params }: Props) {
   const next = episodes.find((e) => e.state === "soon");
   const [lead, ...rest] = pick(lang, c.story).split("\n\n");
   const others = store.collections.filter((x) => x.id !== c.id);
-  const after = others[store.collections.indexOf(c) % others.length];
+  const after = plain(others[store.collections.indexOf(c) % others.length]);
 
   return (
     <div className="tone" style={{ "--bg": c.bg, "--fg": c.fg, colorScheme: "normal" } as React.CSSProperties}>
@@ -138,7 +138,7 @@ export default async function CollectionPage({ params }: Props) {
       {episodes.length > 0 && (
         <section className="pad pb-20 lg:pb-28" aria-labelledby="eps">
           <h2 id="eps" className="wide wide-md mb-6">{c.season ? `${t("Temporada", "Season")} ${c.season}` : t("Episódios", "Episodes")}</h2>
-          <ul>{episodes.map((e) => <EpisodeRow key={e.id} episode={e} lang={lang} />)}</ul>
+          <ul>{episodes.map((e) => <EpisodeRow key={e.id} episode={e} lang={lang} own={e.collection === c.id} />)}</ul>
         </section>
       )}
       {!products.some((p) => p.buyable) && (
@@ -148,7 +148,7 @@ export default async function CollectionPage({ params }: Props) {
       )}
       {after && (
         <L href={`/collections/${after.id}`} className="tone group block" style={{ "--bg": after.bg, "--fg": after.fg } as React.CSSProperties}>
-          <span className="pad flex flex-col gap-2 py-12 lg:py-16"><span>{t("A seguir", "Up next")}</span><span className={`${titleFont(after, "lg")} group-hover:underline`}>{after.name}</span></span>
+          <span className="pad flex flex-col gap-2 py-12 lg:py-16"><span>{t("A seguir", "Up next")}</span><span className="bone bone-lg group-hover:underline">{after.name}</span></span>
         </L>
       )}
     </div>

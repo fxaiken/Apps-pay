@@ -44,7 +44,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       )}
       <SiteProvider lang={lang} rates={rates} currencies={settings.currencies} signedIn={Boolean(user)}>
         <Header
-          collections={store.collections.map(({ id, name, cover, art, accent, accent2, bg }) => ({ id, name, cover, art, accent, accent2, bg }))}
+          collections={store.collections.map(({ id, name, cover, art, accent, accent2, bg, video }) => ({ id, name, cover, art, accent, accent2, bg, video }))}
           languages={settings.languages}
           banner={banner && { text: pick(lang, banner.text), href: banner.href }}
           assistant={Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN)}

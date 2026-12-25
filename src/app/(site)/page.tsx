@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Countdown, Film, Img, L, Notify, TitleFilm } from "@/components/site/bits";
-import { Cover, isTitleFilm, titleFont } from "@/components/site/cover";
+import { Countdown, Film, Img, L, Notify } from "@/components/site/bits";
+import { Cover, isTitleFilm, plain } from "@/components/site/cover";
 import { EpisodeRow, episodeCover, episodeDate, episodeLabel } from "@/components/site/episode";
 import { Logo } from "@/components/site/header";
 import { EditorialGrid } from "@/components/site/tile";
@@ -34,44 +34,15 @@ function Blackout({ store, lang }: { store: Store; lang: Lang }) {
 
 function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
   const t = tx(lang);
-  const col = episode.col;
-  const video = episode.trailer || col?.video;
+  // A página inicial fala com a letra da NIGHTRAID: os títulos em vídeo ficam na página da coleção.
+  const col = plain(episode.col);
+  const video = isTitleFilm(episode.trailer) ? col?.video : episode.trailer || col?.video;
   const wide = episode.cover || col?.cover;
   const pair = (episode.items[0]?.variants ?? []).flatMap((v) => v.images[0] ?? []).slice(0, 2);
   // Numa coleção de fundo escuro, as peças pretas só se veem sobre a cor dela.
   const dark = pair.length > 0 && parseInt(col?.bg.slice(1, 3) ?? "ff", 16) < 0x40;
   const style = { "--bg": dark ? `color-mix(in srgb, ${col?.accent} 68%, #000)` : col?.bg, "--fg": col?.fg } as React.CSSProperties;
   const full = Boolean(video || wide);
-  const actions = (
-    <div className="flex flex-wrap gap-3">
-      <L href={`/episodes/${episode.id}`} className="btn">{episode.items.length ? "SHOP THE DROP" : t("QUERO SER AVISADO", "GET NOTIFIED")}</L>
-      {col && <L href={`/collections/${col.id}`} className="btn btn-ghost">EXPLORE THE COLLECTION</L>}
-    </div>
-  );
-  if (col && isTitleFilm(col.video)) {
-    return (
-      <section className="tone embers relative overflow-hidden" style={{ "--bg": col.bg, "--fg": col.fg } as React.CSSProperties} aria-labelledby="now">
-        <p className="pad pt-6 font-semibold lg:absolute">NOW PLAYING</p>
-        <div className="grid lg:min-h-[calc(100svh-var(--bar))] lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[1fr_auto_1fr]">
-          <h1 id="now" className="sr-only">{col.name}</h1>
-          <TitleFilm src={col.video} className="lg:row-start-2" />
-          {pair.length > 0 && (
-            <div className="relative h-[34svh] lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:h-auto">
-              {pair.map((shot, i) => (
-                <div key={shot.src} className={i ? "absolute top-[12%] right-0 h-[88%] w-[62%] lg:top-[38%] lg:right-[-4%] lg:h-[58%] lg:w-[84%]" : "absolute top-0 left-0 h-[88%] w-[62%] lg:top-[4%] lg:left-[-6%] lg:h-[58%] lg:w-[84%]"}><Img src={shot.src} alt={pick(lang, shot.alt)} eager sizes="(min-width:1024px) 36vw, 62vw" className="object-contain" /></div>
-              ))}
-            </div>
-          )}
-          <div className="pad flex flex-col gap-4 pt-4 pb-8 lg:row-start-3 lg:pt-6 lg:pb-10 lg:pl-[max(var(--pad),4.3vw)]">
-            <p>{episodeLabel(episode, lang)}: {pick(lang, episode.title)}</p>
-            <p className="wide wide-md">{pick(lang, col.tagline)}</p>
-            {actions}
-            <p className="sr-only">{t("Data", "Date")}: {episodeDate(episode, lang)}</p>
-          </div>
-        </div>
-      </section>
-    );
-  }
   return (
     <section className="tone relative overflow-hidden" style={full ? undefined : style} aria-labelledby="now">
       {video ? (
@@ -95,7 +66,10 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
           <h1 id="now" className={dark ? "bone bone-xl lg:max-w-[42vw]" : "bone bone-xl"}>{col?.name ?? pick(lang, episode.title)}</h1>
           <div className="mt-4 flex flex-col gap-6 lg:mt-6 lg:max-w-[31vw]">
             <p className="lead">{pick(lang, col?.tagline)}</p>
-            {actions}
+            <div className="flex flex-wrap gap-3">
+              <L href={`/episodes/${episode.id}`} className="btn">{episode.items.length ? "SHOP THE DROP" : t("QUERO SER AVISADO", "GET NOTIFIED")}</L>
+              {col && <L href={`/collections/${col.id}`} className="btn btn-ghost">EXPLORE THE COLLECTION</L>}
+            </div>
             <p className="sr-only">{t("Data", "Date")}: {episodeDate(episode, lang)}</p>
           </div>
         </div>
@@ -110,7 +84,7 @@ export default async function HomePage() {
   if (blackoutOn(store.settings)) return <Blackout store={store} lang={lang} />;
 
   const hero = heroEpisode(store);
-  const next = store.episodes.find((e) => e.id === store.settings.nextEpisode && e.state !== "available" && e.state !== "soldout") ?? store.episodes.find((e) => e.state === "soon" && e.id !== hero?.id);
+  const next = store.episodes.find((e) => e.id === store.settings.nextEpisode && e.id !== hero?.id && e.state !== "available" && e.state !== "soldout") ?? store.episodes.find((e) => e.state === "soon" && e.id !== hero?.id);
   const latest = listed(store.products).slice(0, 5);
   const archived = store.products.filter((p) => p.status === "archived" || p.soldOut);
   const past = store.collections.filter((c) => c.status === "archived");
@@ -162,7 +136,7 @@ export default async function HomePage() {
               <li key={c.id} className="w-[min(78vw,26rem)]">
                 <L href={`/collections/${c.id}`} className="group block">
                   <Cover src={c.cover} collection={c} sizes="420px" className="shot-zoom aspect-[4/5]" />
-                  <h3 className={`${titleFont(c, "md")} mt-4 group-hover:underline`}>{c.name}</h3>
+                  <h3 className="bone bone-md mt-4 group-hover:underline">{c.name}</h3>
                   <p className="quiet mt-1 pr-6">{pick(lang, c.tagline)}</p>
                 </L>
               </li>
@@ -190,7 +164,7 @@ export default async function HomePage() {
               <h2 id="next" className="font-semibold">COMING NEXT</h2>
               <div>
                 <p>{next.col?.name}, {episodeLabel(next, lang)}</p>
-                <p className={`${titleFont(next.col, "lg")} mt-2`}>{pick(lang, next.title)}</p>
+                <p className="bone bone-lg mt-2">{pick(lang, next.title)}</p>
                 {next.date ? <Countdown to={next.date} className="mt-8" /> : <p className="lead quiet mt-4">{t("Ainda sem data. Quem está na lista sabe primeiro.", "No date yet. The list hears first.")}</p>}
               </div>
               <Notify topic={`episode:${next.id}`} />

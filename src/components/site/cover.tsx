@@ -11,19 +11,29 @@ const noise = (n: number) => {
 /** Os vídeos de `/brand/` são títulos animados: as letras fazem parte da imagem e nunca se cortam. */
 export const isTitleFilm = (src: string | undefined): src is string => Boolean(src?.startsWith("/brand/"));
 
-/** AFTER HOURS tem letra própria, em brasa; as outras coleções usam a do logótipo. */
-export const titleFont = (collection: Pick<Collection, "art"> | undefined, size: "xl" | "lg" | "md") => (collection?.art === "afterhours" ? `ember ember-${size}` : `bone bone-${size}`);
+/**
+ * Uma coleção com título em vídeo só mostra o seu visual nas páginas dela.
+ * No resto do site aparece com as cores do cartaz, como as outras.
+ */
+export function plain<T extends Partial<Pick<Collection, "video" | "bg" | "fg" | "accent" | "accent2">>>(collection: T): T;
+export function plain<T extends Partial<Pick<Collection, "video" | "bg" | "fg" | "accent" | "accent2">>>(collection: T | undefined): T | undefined;
+export function plain<T extends Partial<Pick<Collection, "video" | "bg" | "fg" | "accent" | "accent2">>>(collection: T | undefined): T | undefined {
+  return collection && isTitleFilm(collection.video) ? { ...collection, video: "", bg: "#070608", fg: "#f4efe4", accent: "#e0182d", accent2: "#f2c230" } : collection;
+}
 
-function AfterHours({ a, b }: { a: string; b: string }) {
+/** Nas páginas dela, AFTER HOURS tem letra própria, em brasa; tudo o resto usa a do logótipo. */
+export const titleFont = (collection: Pick<Collection, "video"> | undefined, size: "xl" | "lg" | "md") => (isTitleFilm(collection?.video) ? `ember ember-${size}` : `bone bone-${size}`);
+
+function AfterHours({ a, b, ember }: { a: string; b: string; ember: boolean }) {
   const blocks = [{ x: 0, w: 250, top: 330 }, { x: 250, w: 190, top: 120 }, { x: 440, w: 230, top: 430 }, { x: 670, w: 130, top: 220 }];
-  const lit = [b, "#ffd45e", "#ffd45e", a, "#d8248f"];
+  const lit = ember ? [b, "#ffd45e", "#ffd45e", a, "#d8248f"] : [b, b, "#f4efe4", a, "#6b2fb3"];
   return (
     <>
-      <defs><radialGradient id="ah-glow" cx="50%" cy="38%" r="62%"><stop offset="0" stopColor="#e8352f" /><stop offset="0.45" stopColor="#8a1035" /><stop offset="1" stopColor="#26073a" /></radialGradient></defs>
-      <rect width="800" height="1000" fill="url(#ah-glow)" />
+      {ember && <defs><radialGradient id="ah-glow" cx="50%" cy="38%" r="62%"><stop offset="0" stopColor="#e8352f" /><stop offset="0.45" stopColor="#8a1035" /><stop offset="1" stopColor="#26073a" /></radialGradient></defs>}
+      <rect width="800" height="1000" fill={ember ? "url(#ah-glow)" : "#070608"} />
       {blocks.map((block, i) => (
         <g key={block.x}>
-          <rect x={block.x} y={block.top} width={block.w} height={1000 - block.top} fill={i % 2 ? "#1a0529" : "#240837"} />
+          <rect x={block.x} y={block.top} width={block.w} height={1000 - block.top} fill={ember ? (i % 2 ? "#1a0529" : "#240837") : i % 2 ? "#0f0d12" : "#141118"} />
           {Array.from({ length: Math.floor((960 - block.top) / 46) }).flatMap((_, row) =>
             Array.from({ length: Math.floor((block.w - 20) / 34) }).map((__, col) => {
               const n = noise(i * 971 + row * 31 + col * 7);
@@ -102,9 +112,9 @@ function Archive() {
   );
 }
 
-function drawing(art: Art, a: string, b: string, bg: string) {
+function drawing(art: Art, a: string, b: string, bg: string, ember: boolean) {
   switch (art) {
-    case "afterhours": return <AfterHours a={a} b={b} />;
+    case "afterhours": return <AfterHours a={a} b={b} ember={ember} />;
     case "bunny": return <Ears a={a} b={b} bg={bg} />;
     case "girlsbunny": return <Ears a={a} b={bg} bg={bg} bow />;
     case "champion": return <Champion a={a} b={b} bg={bg} />;
@@ -117,16 +127,17 @@ function drawing(art: Art, a: string, b: string, bg: string) {
 
 /**
  * Capa: a fotografia escolhida no painel ou, enquanto não houver uma,
- * o cartaz desenhado para a coleção.
+ * o cartaz desenhado para a coleção. `own`: estamos numa página dessa coleção.
  */
-export function Cover({ src, alt = "", collection, className, sizes, eager, contain }: { src?: string; alt?: string; collection?: Pick<Collection, "art" | "accent" | "accent2" | "bg">; className?: string; sizes?: string; eager?: boolean; contain?: boolean }) {
+export function Cover({ src, alt = "", collection: given, own, className, sizes, eager, contain }: { src?: string; alt?: string; collection?: Pick<Collection, "art" | "accent" | "accent2" | "bg" | "video">; own?: boolean; className?: string; sizes?: string; eager?: boolean; contain?: boolean }) {
+  const collection = own ? given : plain(given);
   return (
     <div className={cn("shot", className)} style={src && collection ? { background: collection.accent2 } : undefined}>
       {src ? (
         <Img src={src} alt={alt} sizes={sizes} eager={eager} className={contain ? "object-contain" : "object-cover"} />
       ) : (
         <svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden="true">
-          {collection ? drawing(collection.art, collection.accent, collection.accent2, collection.bg) : <Archive />}
+          {collection ? drawing(collection.art, collection.accent, collection.accent2, collection.bg, isTitleFilm(collection.video)) : <Archive />}
         </svg>
       )}
     </div>

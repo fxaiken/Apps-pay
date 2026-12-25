@@ -83,7 +83,7 @@ function SearchSheet({ open, close, assistant }: { open: boolean; close: () => v
 }
 
 interface HeaderProps {
-  collections: Pick<Collection, "id" | "name" | "cover" | "art" | "accent" | "accent2" | "bg">[];
+  collections: Pick<Collection, "video" | "id" | "name" | "cover" | "art" | "accent" | "accent2" | "bg">[];
   languages: Lang[];
   banner?: { text: string; href: string };
   assistant: boolean;

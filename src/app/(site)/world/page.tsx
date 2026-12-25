@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Img, L } from "@/components/site/bits";
-import { Cover } from "@/components/site/cover";
+import { Cover, plain } from "@/components/site/cover";
 import { ARTICLES, day, fit, pick, tx } from "@/lib/store/i18n";
 import { getLang, getStore } from "@/lib/store/request";
 import { pageMeta } from "@/lib/store/seo";
@@ -18,7 +18,7 @@ export default async function WorldPage({ searchParams }: { searchParams: Promis
   const kinds = [...new Set(all.map((a) => a.kind))];
   const shown = kind ? all.filter((a) => a.kind === (kind as ArticleKind)) : all;
   const photo = store.products.find((p) => p.variants.some((v) => v.images.some((i) => !i.src.endsWith(".svg"))));
-  const feature = photo && store.collections.find((c) => c.id === photo.collection);
+  const feature = photo && plain(store.collections.find((c) => c.id === photo.collection));
   const rest = store.collections.filter((c) => c.id !== feature?.id && pick(lang, c.story));
   return (
     <div className="tone tone-cream">

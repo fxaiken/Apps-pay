@@ -48,7 +48,7 @@ export default async function EpisodePage({ params }: Props) {
         ) : e.trailer ? (
           <div className="relative min-h-[60svh]"><Film src={e.trailer} poster={episodeCover(e)} className="absolute inset-0 size-full object-cover" /></div>
         ) : (
-          <Cover src={episodeCover(e)} collection={e.col} eager sizes="(min-width:1024px) 50vw, 100vw" className="aspect-square lg:aspect-auto" />
+          <Cover src={episodeCover(e)} collection={e.col} own eager sizes="(min-width:1024px) 50vw, 100vw" className="aspect-square lg:aspect-auto" />
         )}
         <div className="pad flex flex-col justify-between gap-12 py-10 lg:py-14">
           <div className="flex items-start justify-between gap-6">

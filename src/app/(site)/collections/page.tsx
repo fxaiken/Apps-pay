@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { L } from "@/components/site/bits";
-import { Cover } from "@/components/site/cover";
+import { Cover, plain } from "@/components/site/cover";
 import { pick, tx } from "@/lib/store/i18n";
 import { getLang, getStore } from "@/lib/store/request";
 import { pageMeta } from "@/lib/store/seo";
@@ -17,7 +17,7 @@ export default async function CollectionsPage() {
     <>
       <h1 className="bone bone-lg pad pt-10 pb-8 lg:pt-14">COLLECTIONS</h1>
       <ul>
-        {store.collections.map((c, i) => (
+        {store.collections.map((x) => plain(x)).map((c, i) => (
           <li key={c.id} className="tone" style={{ "--bg": c.bg, "--fg": c.fg } as React.CSSProperties}>
             <L href={`/collections/${c.id}`} className="group grid lg:grid-cols-12">
               <Cover src={c.cover} collection={c} eager={i === 0} sizes="(min-width:1024px) 58vw, 100vw" className={cn("shot-zoom aspect-[5/4] lg:aspect-auto lg:min-h-[78svh]", i % 2 ? "lg:order-2 lg:col-span-5" : "lg:col-span-7")} />

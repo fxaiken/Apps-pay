@@ -19,15 +19,15 @@ export const episodeDate = (e: EpisodeView, lang: Lang) => (e.date ? day(e.date,
 export const episodeCover = (e: EpisodeView) => e.cover || e.items[0]?.variants[0]?.images[0]?.src || "";
 
 /** Uma linha de episódio, como numa lista de reprodução: capa, número, título, data e estado. */
-export function EpisodeRow({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
+export function EpisodeRow({ episode, lang, own }: { episode: EpisodeView; lang: Lang; own?: boolean }) {
   const cover = episodeCover(episode);
   return (
     <li className="line border-t last:border-b">
       <L href={`/episodes/${episode.id}`} className="group grid grid-cols-[5.5rem_1fr] items-center gap-x-4 py-4 sm:grid-cols-[9rem_1fr_auto] sm:gap-x-8 lg:grid-cols-[11rem_1fr_22rem_9rem]">
-        <Cover src={cover} collection={episode.col} sizes="176px" className="shot-zoom aspect-square" />
+        <Cover src={cover} collection={episode.col} own={own} sizes="176px" className="shot-zoom aspect-square" />
         <div className="min-w-0">
           <p className="quiet text-sm">{[episode.col?.name, episodeLabel(episode, lang)].filter(Boolean).join(", ")}</p>
-          <h3 className={cn(titleFont(episode.col, "md"), "mt-1 group-hover:underline")}>{pick(lang, episode.title)}</h3>
+          <h3 className={cn(titleFont(own ? episode.col : undefined, "md"), "mt-1 group-hover:underline")}>{pick(lang, episode.title)}</h3>
           <p className="quiet mt-1 text-sm sm:hidden">{episodeDate(episode, lang)}. {stateLabel(episode, lang)}</p>
         </div>
         <p className="quiet hidden lg:block">{pick(lang, episode.description)}</p>

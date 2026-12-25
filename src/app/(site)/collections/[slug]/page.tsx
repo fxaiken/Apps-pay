@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { Film, Img, L, Notify } from "@/components/site/bits";
-import { Cover } from "@/components/site/cover";
+import { Film, Img, L, Notify, TitleFilm } from "@/components/site/bits";
+import { Cover, isTitleFilm, titleFont } from "@/components/site/cover";
 import { EpisodeRow } from "@/components/site/episode";
 import { EditorialGrid } from "@/components/site/tile";
 import type { Store } from "@/lib/store/content";
@@ -27,6 +27,15 @@ function Opening({ c, lang, shots }: { c: Collection; lang: Lang; shots: Shot[] 
   const tagline = pick(lang, c.tagline);
   const media = c.video ? <Film src={c.video} poster={c.cover} className="absolute inset-0 size-full object-cover" /> : null;
 
+  if (isTitleFilm(c.video)) {
+    return (
+      <header className="embers flex min-h-[54svh] flex-col justify-center overflow-hidden py-8 lg:min-h-[calc(100svh-var(--bar))]">
+        <h1 className="sr-only">{c.name}</h1>
+        <TitleFilm src={c.video} className="mx-auto w-full max-w-[calc((100svh-var(--bar)-9rem)*2)]" />
+        <p className="wide wide-md pad mt-8 text-center">{tagline}</p>
+      </header>
+    );
+  }
   if (c.art === "champion") {
     return (
       <header className="relative overflow-hidden">
@@ -139,7 +148,7 @@ export default async function CollectionPage({ params }: Props) {
       )}
       {after && (
         <L href={`/collections/${after.id}`} className="tone group block" style={{ "--bg": after.bg, "--fg": after.fg } as React.CSSProperties}>
-          <span className="pad flex flex-col gap-2 py-12 lg:py-16"><span>{t("A seguir", "Up next")}</span><span className="bone bone-lg group-hover:underline">{after.name}</span></span>
+          <span className="pad flex flex-col gap-2 py-12 lg:py-16"><span>{t("A seguir", "Up next")}</span><span className={`${titleFont(after, "lg")} group-hover:underline`}>{after.name}</span></span>
         </L>
       )}
     </div>

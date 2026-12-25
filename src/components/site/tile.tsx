@@ -17,7 +17,7 @@ export function ProductTile({ product, lang, className, sizes = "(min-width:1024
           {second && <Img src={second.src} alt="" sizes={sizes} className={cn(fit(second), "opacity-0 group-hover:opacity-100")} />}
         </div>
       </L>
-      <div className="flex items-start justify-between gap-4 pt-3">
+      <div className={cn("flex items-start justify-between gap-4 pt-3", !large && "max-sm:flex-col max-sm:gap-0")}>
         <div>
           <h3 className="font-semibold leading-tight"><L href={`/shop/${product.id}`}>{product.name}</L></h3>
           <p className="mt-0.5"><Price mzn={product.price} was={product.compareAt} /></p>
@@ -25,7 +25,7 @@ export function ProductTile({ product, lang, className, sizes = "(min-width:1024
             {[note, product.variants.map((v) => pick(lang, v.name)).join(", ")].filter(Boolean).join(". ")}
           </p>
         </div>
-        <FavButton id={product.id} name={product.name} className="-mt-2.5 text-sm" />
+        <FavButton id={product.id} name={product.name} className={cn("-mt-2.5 text-sm", !large && "max-sm:mt-0")} />
       </div>
     </article>
   );

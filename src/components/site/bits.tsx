@@ -152,7 +152,7 @@ export function PageView({ product }: { product?: string }) {
 }
 
 /** Vídeo de fundo: nunca tem som e não arranca com movimento reduzido ou poupança de dados. */
-export function Film({ src, poster, className }: { src: string; poster?: string; className?: string }) {
+export function Film({ src, poster, className, control = "absolute right-[var(--pad)] bottom-4 z-10 text-white" }: { src: string; poster?: string; className?: string; control?: string }) {
   const { t } = useSite();
   const [el, setEl] = useState<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -163,10 +163,18 @@ export function Film({ src, poster, className }: { src: string; poster?: string;
   return (
     <>
       <video ref={setEl} src={src} poster={poster || undefined} muted loop playsInline preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} className={className} />
-      <button type="button" onClick={() => (playing ? el?.pause() : void el?.play())} className="link absolute right-[var(--pad)] bottom-4 z-10 min-h-11 text-white">
+      <button type="button" onClick={() => (playing ? el?.pause() : void el?.play())} className={cn("link min-h-11", control)}>
         {playing ? t("Parar vídeo", "Pause film") : t("Ver vídeo", "Play film")}
       </button>
     </>
+  );
+}
+
+export function TitleFilm({ src, className }: { src: string; className?: string }) {
+  return (
+    <div className={cn("relative", className)}>
+      <Film src={src} poster={src.replace(/\.mp4$/, ".webp")} className="film-title aspect-[16/8] w-full object-cover" control="absolute right-[7.5%] bottom-0 text-sm" />
+    </div>
   );
 }
 

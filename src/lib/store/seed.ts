@@ -84,7 +84,7 @@ const collections: Collection[] = [
   {
     ...collectionBase,
     id: "after-hours", name: "AFTER HOURS", season: "01", art: "afterhours", status: "soon",
-    bg: "#070608", fg: "#f4efe4", accent: "#e0182d", accent2: "#f2c230",
+    bg: "#24083a", fg: "#fff0dc", accent: "#ef3340", accent2: "#ff8f45", video: "/brand/after-hours/after-hours.mp4",
     tagline: bi("A cidade fecha. Nós não.", "The city closes. We don’t."),
     story: bi(
       "Há uma hora em que a rua muda de dono. As lojas baixam a grade, sobra uma janela acesa aqui, outra ali, e quem ficou reconhece-se sem precisar de falar.\n\nAFTER HOURS é a roupa dessa hora: a que se veste para sair e com a que se volta quando já é dia.",
@@ -166,7 +166,7 @@ const episodes: Episode[] = [
     description: bi("A primeira peça de PARADISE, em branco e em preto.", "The first PARADISE piece, in white and in black."),
     products: ["paradise-quarter-zip"], hideProducts: false,
   },
-  { ...episodeBase, id: "after-hours-01", collection: "after-hours", kind: "episode", number: "01", status: "soon", title: bi("First Release", "First Release") },
+  { ...episodeBase, id: "after-hours-01", collection: "after-hours", kind: "episode", number: "01", status: "soon", trailer: "/brand/after-hours/episode-1.mp4", title: bi("First Release", "First Release") },
   { ...episodeBase, id: "after-hours-02", collection: "after-hours", kind: "episode", number: "02", status: "soon", title: bi("Second Release", "Second Release") },
   { ...episodeBase, id: "after-hours-03", collection: "after-hours", kind: "episode", number: "03", status: "soon", title: bi("Third Release", "Third Release") },
   { ...episodeBase, id: "after-hours-special", collection: "after-hours", kind: "special", number: "", status: "soon", title: bi("Surprise Drop", "Surprise Drop") },

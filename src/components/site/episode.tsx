@@ -3,7 +3,7 @@ import { day, pick, tx } from "@/lib/store/i18n";
 import type { Lang } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { L } from "./bits";
-import { Cover } from "./cover";
+import { Cover, titleFont } from "./cover";
 
 export const episodeLabel = (e: { kind: string; number: string }, lang: Lang) =>
   e.kind === "special" ? tx(lang)("Episódio especial", "Special episode") : `${tx(lang)("Episódio", "Episode")} ${e.number}`;
@@ -27,7 +27,7 @@ export function EpisodeRow({ episode, lang }: { episode: EpisodeView; lang: Lang
         <Cover src={cover} collection={episode.col} sizes="176px" className="shot-zoom aspect-square" />
         <div className="min-w-0">
           <p className="quiet text-sm">{[episode.col?.name, episodeLabel(episode, lang)].filter(Boolean).join(", ")}</p>
-          <h3 className="bone bone-md mt-1 group-hover:underline">{pick(lang, episode.title)}</h3>
+          <h3 className={cn(titleFont(episode.col, "md"), "mt-1 group-hover:underline")}>{pick(lang, episode.title)}</h3>
           <p className="quiet mt-1 text-sm sm:hidden">{episodeDate(episode, lang)}. {stateLabel(episode, lang)}</p>
         </div>
         <p className="quiet hidden lg:block">{pick(lang, episode.description)}</p>

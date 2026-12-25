@@ -8,15 +8,22 @@ const noise = (n: number) => {
   return x - Math.floor(x);
 };
 
+/** Os vídeos de `/brand/` são títulos animados: as letras fazem parte da imagem e nunca se cortam. */
+export const isTitleFilm = (src: string | undefined): src is string => Boolean(src?.startsWith("/brand/"));
+
+/** AFTER HOURS tem letra própria, em brasa; as outras coleções usam a do logótipo. */
+export const titleFont = (collection: Pick<Collection, "art"> | undefined, size: "xl" | "lg" | "md") => (collection?.art === "afterhours" ? `ember ember-${size}` : `bone bone-${size}`);
+
 function AfterHours({ a, b }: { a: string; b: string }) {
   const blocks = [{ x: 0, w: 250, top: 330 }, { x: 250, w: 190, top: 120 }, { x: 440, w: 230, top: 430 }, { x: 670, w: 130, top: 220 }];
-  const lit = [b, b, "#f4efe4", a, "#6b2fb3"];
+  const lit = [b, "#ffd45e", "#ffd45e", a, "#d8248f"];
   return (
     <>
-      <rect width="800" height="1000" fill="#070608" />
+      <defs><radialGradient id="ah-glow" cx="50%" cy="38%" r="62%"><stop offset="0" stopColor="#e8352f" /><stop offset="0.45" stopColor="#8a1035" /><stop offset="1" stopColor="#26073a" /></radialGradient></defs>
+      <rect width="800" height="1000" fill="url(#ah-glow)" />
       {blocks.map((block, i) => (
         <g key={block.x}>
-          <rect x={block.x} y={block.top} width={block.w} height={1000 - block.top} fill={i % 2 ? "#0f0d12" : "#141118"} />
+          <rect x={block.x} y={block.top} width={block.w} height={1000 - block.top} fill={i % 2 ? "#1a0529" : "#240837"} />
           {Array.from({ length: Math.floor((960 - block.top) / 46) }).flatMap((_, row) =>
             Array.from({ length: Math.floor((block.w - 20) / 34) }).map((__, col) => {
               const n = noise(i * 971 + row * 31 + col * 7);

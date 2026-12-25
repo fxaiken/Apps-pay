@@ -32,6 +32,21 @@
 .bone-xl { font-size: clamp(2.6rem, 9.6vw, 10rem); }
 .bone-lg { font-size: clamp(2.1rem, 6vw, 5.5rem); }
 .bone-md { font-size: clamp(1.5rem, 3.2vw, 2.75rem); }
+/* AFTER HOURS: letra condensada em brasa, com o rasto magenta dos títulos em vídeo. */
+.ember {
+  font-stretch: 62%; font-weight: 820; text-transform: uppercase; line-height: 0.95; letter-spacing: 0.005em; text-wrap: balance; width: fit-content; padding-inline: 0.06em;
+  background: linear-gradient(180deg, #ffd45e 8%, #ff8a4a 48%, #ff5148 92%) text; -webkit-text-fill-color: transparent; color: #ff8a4a;
+  filter: drop-shadow(-0.035em 0 0 #c21d83) drop-shadow(0.03em 0 0 #6a1a8f) drop-shadow(0 0 0.22em rgb(239 40 50 / 0.65));
+}
+.ember-xl { font-size: clamp(3.4rem, 13vw, 13rem); }
+.ember-lg { font-size: clamp(3rem, 8vw, 7.5rem); }
+.ember-md { font-size: clamp(2rem, 4.2vw, 3.6rem); }
+.embers { background: radial-gradient(70% 55% at 32% 48%, rgb(190 24 45 / 0.75), transparent 72%), radial-gradient(48% 60% at 78% 50%, rgb(236 70 48 / 0.8), rgb(150 16 80 / 0.4) 55%, transparent 78%), var(--bg); }
+.embers-start { background: radial-gradient(42% 60% at 26% 44%, rgb(205 32 48 / 0.8), rgb(130 14 80 / 0.35) 60%, transparent 90%), var(--bg); }
+@media (max-width: 1023px) { .embers-start { background: radial-gradient(90% 34% at 50% 24%, rgb(205 32 48 / 0.75), transparent 85%), var(--bg); } }
+.film-title { mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 24%, #000 76%, transparent); mask-composite: intersect; }
+@media (forced-colors: active) { .ember { background: none; -webkit-text-fill-color: currentColor; filter: none; } }
+
 .wide { font-stretch: 122%; font-weight: 640; letter-spacing: -0.025em; line-height: 1.08; text-wrap: balance; }
 .wide-lg { font-size: clamp(1.75rem, 4vw, 3.75rem); }
 .wide-md { font-size: clamp(1.3rem, 2.1vw, 2rem); }

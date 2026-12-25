@@ -38,7 +38,9 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
   const video = episode.trailer || col?.video;
   const wide = episode.cover || col?.cover;
   const pair = (episode.items[0]?.variants ?? []).flatMap((v) => v.images[0] ?? []).slice(0, 2);
-  const style = { "--bg": col?.bg, "--fg": col?.fg } as React.CSSProperties;
+  // Numa coleção de fundo escuro, as peças pretas só se veem sobre a cor dela.
+  const dark = pair.length > 0 && parseInt(col?.bg.slice(1, 3) ?? "ff", 16) < 0x40;
+  const style = { "--bg": dark ? `color-mix(in srgb, ${col?.accent} 68%, #000)` : col?.bg, "--fg": col?.fg } as React.CSSProperties;
   const full = Boolean(video || wide);
   return (
     <section className="tone relative overflow-hidden" style={full ? undefined : style} aria-labelledby="now">
@@ -60,7 +62,7 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
         <p className="font-semibold">NOW PLAYING</p>
         <div className={pair.length && !full ? "-mx-[var(--pad)] -mb-8 bg-[var(--bg)] px-[var(--pad)] pt-6 pb-8 lg:m-0 lg:max-w-none lg:bg-transparent lg:p-0" : ""}>
           <p className="lg:mb-2">{episodeLabel(episode, lang)}: {pick(lang, episode.title)}</p>
-          <h1 id="now" className="bone bone-xl">{col?.name ?? pick(lang, episode.title)}</h1>
+          <h1 id="now" className={dark ? "bone bone-xl lg:max-w-[42vw]" : "bone bone-xl"}>{col?.name ?? pick(lang, episode.title)}</h1>
           <div className="mt-4 flex flex-col gap-6 lg:mt-6 lg:max-w-[31vw]">
             <p className="lead">{pick(lang, col?.tagline)}</p>
             <div className="flex flex-wrap gap-3">

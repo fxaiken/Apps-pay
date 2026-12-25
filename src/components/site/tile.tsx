@@ -22,7 +22,7 @@ export function ProductTile({ product, lang, className, sizes = "(min-width:1024
           <h3 className="font-semibold leading-tight"><L href={`/shop/${product.id}`}>{product.name}</L></h3>
           <p className="mt-0.5"><Price mzn={product.price} was={product.compareAt} /></p>
           <p className="quiet text-sm">
-            {[note, product.variants.map((v) => pick(lang, v.name)).join(" / ")].filter(Boolean).join(". ")}
+            {[note, product.variants.map((v) => pick(lang, v.name)).join(", ")].filter(Boolean).join(". ")}
           </p>
         </div>
         <FavButton id={product.id} name={product.name} className="-mt-2.5 text-sm" />

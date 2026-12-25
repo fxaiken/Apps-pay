@@ -53,7 +53,7 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
           ))}
         </div>
       ) : (
-        <Cover collection={col} className="!absolute inset-0" />
+        <Cover collection={col} className="!absolute inset-0 opacity-40" />
       )}
       {full && <div className="absolute inset-0 bg-black/35" />}
       <div className="pad relative flex min-h-[calc(100svh-var(--bar))] flex-col justify-between pt-6 pb-8 lg:pb-10">
@@ -64,7 +64,7 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
           <div className="mt-4 flex flex-col gap-6 lg:mt-6 lg:max-w-[31vw]">
             <p className="lead">{pick(lang, col?.tagline)}</p>
             <div className="flex flex-wrap gap-3">
-              <L href={`/episodes/${episode.id}`} className="btn">SHOP THE DROP</L>
+              <L href={`/episodes/${episode.id}`} className="btn">{episode.items.length ? "SHOP THE DROP" : t("QUERO SER AVISADO", "GET NOTIFIED")}</L>
               {col && <L href={`/collections/${col.id}`} className="btn btn-ghost">EXPLORE THE COLLECTION</L>}
             </div>
             <p className="sr-only">{t("Data", "Date")}: {episodeDate(episode, lang)}</p>

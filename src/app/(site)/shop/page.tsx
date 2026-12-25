@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { L } from "@/components/site/bits";
+import { L, Notify } from "@/components/site/bits";
 import { ShopFilters } from "@/components/site/filters";
 import { ProductTile } from "@/components/site/tile";
 import { listed, stockKey } from "@/lib/store/content";
@@ -21,6 +21,21 @@ export default async function ShopPage({ searchParams }: { searchParams: Params 
   const get = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
   const [q, type, collection, color, size, sort, stock] = ["q", "type", "collection", "color", "size", "sort", "stock"].map(get);
   const all = listed(store.products);
+
+  if (!all.length) {
+    return (
+      <div className="tone tone-cream pad flex min-h-[80dvh] flex-col justify-between gap-16 pt-10 pb-16 lg:pt-14">
+        <h1 className="bone bone-lg">SHOP</h1>
+        <div className="grid gap-10 lg:grid-cols-2 lg:items-end">
+          <div className="flex flex-col items-start gap-6">
+            <p className="wide wide-lg">{t("De momento não há peças à venda.", "Nothing is on sale right now.")}</p>
+            <L href="/episodes" className="btn">{t("Ver os episódios", "See the episodes")}</L>
+          </div>
+          <Notify topic="newsletter" label={t("Avisem-me quando houver novidades", "Tell me when there’s news")} />
+        </div>
+      </div>
+    );
+  }
 
   let found = q ? searchProducts(all, store.collections, q) : all;
   if (type) found = found.filter((p) => p.type === type);

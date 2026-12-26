@@ -31,7 +31,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <section className="box"><h2>Por tratar</h2>{waiting.length ? <ul className="mt-2">{waiting.map(([n, text, to]) => <li key={to + text}><Link href={to} className="link inline-block py-1">{text}: <strong>{n}</strong></Link></li>)}</ul> : <p className="mt-2">Está tudo em dia.</p>}</section>
       <section className="box">
         <dl className="mb-6 grid grid-cols-2 gap-5 md:grid-cols-4">
-          {([["Receita", money(m.revenue)], ["Vendas pagas", m.sales], ["Visitantes por dia, somados", m.visitors], ["Conversão", pct(m.sales)], ["Puseram no saco", pct(m.bags)], ["Chegaram ao checkout", pct(m.checkouts)], ["Sacos abandonados", `${m.abandoned} (${money(m.abandonedValue)})`], ["Encomendas por pagar", m.unpaid]] as const).map(([name, value]) => <div key={name}><dt className="quiet text-sm">{name}</dt><dd className="text-xl font-semibold">{value}</dd></div>)}
+          {([["Receita", money(m.revenue)], ["Vendas pagas", m.sales], ["Visitantes por dia, somados", m.visitors], ["Conversão", pct(m.sales)], ["Puseram no carrinho", pct(m.bags)], ["Chegaram ao checkout", pct(m.checkouts)], ["Carrinhos abandonados", `${m.abandoned} (${money(m.abandonedValue)})`], ["Encomendas por pagar", m.unpaid]] as const).map(([name, value]) => <div key={name}><dt className="quiet text-sm">{name}</dt><dd className="text-xl font-semibold">{value}</dd></div>)}
         </dl>
         <h2>Receita por dia</h2>
         {m.sales ? <RevenueChart days={m.days} /> : <p className="mt-2">Ainda não há vendas pagas neste período.</p>}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PromoError, QuoteLine } from "@/lib/store/quote";
 import { useSite } from "./state";
-import { Img, L } from "./bits";
+import { Img, L, Stepper } from "./bits";
 import { useQuote } from "./use-quote";
 
 /** Diálogo nativo: foco preso, Escape e leitores de ecrã tratados pelo navegador. */
@@ -51,29 +51,29 @@ export function PromoField({ value, onApply, error }: { value: string; onApply: 
 function Line({ line }: { line: QuoteLine }) {
   const { t, price, bag, setBag, setBagOpen } = useSite();
   const same = (i: { sku: string; size: string }) => i.sku === line.sku && i.size === line.size;
-  const set = (qty: number) => setBag(qty < 1 ? bag.filter((i) => !same(i)) : bag.map((i) => (same(i) ? { ...i, qty } : i)));
+  // O que está no carrinho manda; a resposta do servidor chega um instante depois.
+  const qty = bag.find(same)?.qty ?? line.qty;
+  const set = (next: number) => setBag(next < 1 ? bag.filter((i) => !same(i)) : bag.map((i) => (same(i) ? { ...i, qty: next } : i)));
   return (
     <li className="line flex gap-4 border-b py-5">
       <L href={`/shop/${line.id}?c=${line.sku}`} aria-label={line.name} onClick={() => setBagOpen(false)} className="relative block size-28 shrink-0 bg-[#e4dccb]">
         <Img src={line.image} alt="" sizes="112px" className="object-contain p-1.5" />
       </L>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex justify-between gap-3">
+        <div className="flex flex-wrap justify-between gap-x-3">
           <p className="font-semibold leading-tight">{line.name}</p>
-          <p className="num shrink-0">{price(line.total)}</p>
+          <p className="num shrink-0">{price(line.price * qty)}</p>
         </div>
         <p className="quiet text-sm">{[line.color, line.size].filter(Boolean).join(", ")}</p>
-        {line.max < line.qty && (
+        {qty > 1 && <p className="quiet num text-sm">{t(`${price(line.price)} cada`, `${price(line.price)} each`)}</p>}
+        {line.max > 0 && line.max === qty && <p className="quiet text-sm">{t("É a quantidade máxima.", "That’s the most you can get.")}</p>}
+        {line.max < qty && (
           <p role="alert" className="mt-1 text-sm font-semibold text-[#b3261e]">
             {line.max === 0 ? t("Já não está disponível. Retira para continuares.", "No longer available. Remove it to continue.") : t(`Só restam ${line.max}.`, `Only ${line.max} left.`)}
           </p>
         )}
         <div className="mt-auto flex items-center justify-between pt-2">
-          <div className="line flex items-center border">
-            <button type="button" onClick={() => set(line.qty - 1)} className="size-11 cursor-pointer" aria-label={t("Menos um", "One less")}>−</button>
-            <span className="num w-6 text-center" aria-live="polite">{line.qty}</span>
-            <button type="button" onClick={() => set(line.qty + 1)} disabled={line.qty >= line.max} className="size-11 cursor-pointer disabled:opacity-35" aria-label={t("Mais um", "One more")}>+</button>
-          </div>
+          <Stepper value={qty} min={0} max={line.max} onChange={set} />
           <button type="button" onClick={() => set(0)} className="link min-h-11 text-sm">{t("Retirar", "Remove")}<span className="sr-only">: {line.name}</span></button>
         </div>
       </div>
@@ -87,14 +87,15 @@ export function BagDrawer() {
   const [promo, setPromo] = useState("");
   const { quote, loading, failed } = useQuote(bag, lang, { promo, active: bagOpen });
   const close = () => setBagOpen(false);
-  // Um artigo que saiu da loja deixa de existir na resposta: retira-se do saco.
+  const pieces = bag.reduce((n, i) => n + i.qty, 0);
+  // Um artigo que saiu da loja deixa de existir na resposta: retira-se do carrinho.
   const gone = quote && !loading ? bag.length - quote.lines.length : 0;
 
   return (
-    <dialog {...dialog} aria-label={t("Saco", "Bag")} className="drawer tone tone-cream">
+    <dialog {...dialog} aria-label={t("Carrinho", "Bag")} className="drawer tone tone-cream">
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between px-6 pt-4 pb-2">
-          <h2 className="wide wide-md">{t("Saco", "Bag")}</h2>
+          <h2 className="wide wide-md">{t("Carrinho", "Bag")}{pieces > 0 && <span className="quiet num ml-3 text-base font-normal tracking-normal [font-stretch:106%]">{pieces} {pieces === 1 ? t("peça", "piece") : t("peças", "pieces")}</span>}</h2>
           <button type="button" onClick={close} className="link min-h-11">{t("Fechar", "Close")}</button>
         </div>
         {!bag.length ? (
@@ -107,12 +108,12 @@ export function BagDrawer() {
             <div className="flex-1 overflow-y-auto overscroll-contain px-6" aria-busy={loading}>
               {gone > 0 && quote && (
                 <p role="alert" className="py-3 text-sm">
-                  {t("Um artigo do teu saco já não está na loja.", "An item in your bag is no longer in the shop.")}{" "}
+                  {t("Um artigo do teu carrinho já não está na loja.", "An item in your bag is no longer in the shop.")}{" "}
                   <button type="button" className="link" onClick={() => setBag(quote.lines.map(({ sku, size, qty }) => ({ sku, size, qty })))}>{t("Retirar", "Remove")}</button>
                 </p>
               )}
               {failed && <p role="alert" className="py-3">{t("Não conseguimos ler os preços. Verifica a ligação.", "We couldn’t load prices. Check your connection.")}</p>}
-              {!quote && !failed && <p className="quiet py-6">{t("A abrir o saco…", "Opening your bag…")}</p>}
+              {!quote && !failed && <p className="quiet py-6">{t("A abrir o carrinho…", "Opening your bag…")}</p>}
               <ul>{quote?.lines.map((line) => <Line key={`${line.sku}:${line.size}`} line={line} />)}</ul>
               {quote && quote.suggestions.length > 0 && (
                 <section className="py-6">

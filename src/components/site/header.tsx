@@ -1,5 +1,6 @@
 "use client";
 
+import { ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -128,7 +129,7 @@ export function Header({ collections, languages, banner, assistant, minimal }: H
       )}
       <header className="pad flex h-[var(--bar)] items-center gap-6">
         <L href="/" aria-label={`${brand.mark}, ${t("início", "home")}`} className="shrink-0" onMouseEnter={() => setMega(false)}>
-          <Logo className="w-36 xl:w-40" />
+          <Logo className="w-36 xl:w-40 max-[379px]:!w-[6.75rem]" />
         </L>
         <nav aria-label={t("Principal", "Main")} className="hidden flex-1 justify-center gap-6 text-[0.8125rem] font-semibold lg:flex xl:gap-8">
           {NAV.map(([path, name]) =>
@@ -142,12 +143,13 @@ export function Header({ collections, languages, banner, assistant, minimal }: H
             ),
           )}
         </nav>
-        <div className="ml-auto flex items-center gap-4 text-[0.875rem] lg:ml-0 xl:gap-5">
+        <div className="ml-auto flex items-center gap-4 max-[379px]:gap-2.5 text-[0.875rem] lg:ml-0 xl:gap-5">
           <button type="button" onClick={() => setSearch(true)} className="min-h-11 cursor-pointer underline-offset-4 hover:underline">{t("Procurar", "Search")}</button>
           <L href="/account" className="hidden min-h-11 items-center underline-offset-4 hover:underline lg:inline-flex">{signedIn ? t("Conta", "Account") : t("Entrar", "Sign in")}</L>
           <L href="/favorites" className="num hidden min-h-11 items-center underline-offset-4 hover:underline lg:inline-flex">{t("Favoritos", "Saved")}{favs.length > 0 && ` ${favs.length}`}</L>
-          <button type="button" onClick={() => setBagOpen(true)} className="num min-h-11 cursor-pointer underline-offset-4 hover:underline">
-            {t("Saco", "Bag")}{count > 0 && <strong key={count} className="fade ml-1.5">{count}</strong>}
+          <button type="button" onClick={() => setBagOpen(true)} className="num inline-flex min-h-11 min-w-9 cursor-pointer items-center justify-center underline-offset-4 hover:underline">
+            <ShoppingCart aria-hidden="true" className="size-[1.35rem] lg:hidden" strokeWidth={1.75} />
+            <span className="max-lg:sr-only">{t("Carrinho", "Bag")}</span>{count > 0 && <strong key={count} className="fade ml-1.5">{count}</strong>}
           </button>
           <button type="button" onClick={() => setMenu(true)} className="min-h-11 cursor-pointer font-semibold lg:hidden">Menu</button>
         </div>

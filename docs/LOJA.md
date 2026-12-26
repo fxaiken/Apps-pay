@@ -37,7 +37,7 @@ Os métodos (cartões, M-Pesa, e-Mola) são os que a tua conta PaySuite tiver at
 | Emails: confirmações, senha esquecida, avisos | `RESEND_API_KEY`, `MAIL_FROM` | Nada é enviado; respondes pelo teu email |
 | Entrar com Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | O botão não aparece |
 | Assistente de compras | `ANTHROPIC_API_KEY` | O assistente não aparece; a pesquisa funciona na mesma |
-| Tarefas automáticas na Vercel | `CRON_SECRET` | Não há lembretes de saco nem avisos de lançamento |
+| Tarefas automáticas na Vercel | `CRON_SECRET` | Não há lembretes de carrinho nem avisos de lançamento |
 
 **Google:** o endereço de retorno autorizado é `<SITE_URL>/api/auth/google/callback`.
 

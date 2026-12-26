@@ -21,9 +21,9 @@ export async function GET(request: Request) {
     const lang: Lang = cart.lang === "en" ? "en" : "pt";
     const t = tx(lang);
     const sent = await sendMail([{
-      to: String(cart.email), lang, subject: t("Guardámos o teu saco", "We saved your bag"),
-      text: t("Pediste que te lembrássemos. As peças continuam no saco, mas não ficam reservadas.", "You asked us to remind you. Your pieces are still in the bag, but they aren’t on hold."),
-      action: { label: t("Abrir o saco", "Open bag"), url: `${siteUrl()}${href(lang, "/checkout")}?cart=${cart.id}` },
+      to: String(cart.email), lang, subject: t("Guardámos o teu carrinho", "We saved your bag"),
+      text: t("Pediste que te lembrássemos. As peças continuam no carrinho, mas não ficam reservadas.", "You asked us to remind you. Your pieces are still in the bag, but they aren’t on hold."),
+      action: { label: t("Abrir o carrinho", "Open bag"), url: `${siteUrl()}${href(lang, "/checkout")}?cart=${cart.id}` },
     }]);
     if (sent.length) {
       await run("UPDATE carts SET reminded_at=? WHERE id=?", [new Date().toISOString(), cart.id]);

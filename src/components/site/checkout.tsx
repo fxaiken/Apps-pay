@@ -111,7 +111,7 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
 
   if (!mounted) return <p className="quiet min-h-[60dvh] py-16">{t("A abrir o checkout…", "Opening checkout…")}</p>;
   if (!items.length) {
-    return <div className="flex min-h-[60dvh] flex-col items-start gap-6 py-16"><p className="lead">{t("O saco está vazio.", "Your bag is empty.")}</p><L href="/shop" className="btn">{t("Ir à loja", "Go to the shop")}</L></div>;
+    return <div className="flex min-h-[60dvh] flex-col items-start gap-6 py-16"><p className="lead">{t("O carrinho está vazio.", "Your bag is empty.")}</p><L href="/shop" className="btn">{t("Ir à loja", "Go to the shop")}</L></div>;
   }
 
   const summary = (
@@ -139,7 +139,7 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
             <div className="line flex items-baseline justify-between border-t pt-3"><dt className="font-semibold">Total</dt><dd className="wide num text-2xl">{price(quote.total)}</dd></div>
             {currency !== "MZN" && <p className="quiet text-sm">{t(`A cobrança é feita em meticais: ${money(quote.total, lang)}. O valor em ${currency} é indicativo.`, `You’ll be charged in meticais: ${money(quote.total, lang)}. The ${currency} amount is indicative.`)}</p>}
           </dl>
-          {line && bag.length > 0 && <button type="button" onClick={() => setLine(null)} className="link mt-3 min-h-11 text-sm">{t("Comprar antes o que está no saco", "Check out my bag instead")}</button>}
+          {line && bag.length > 0 && <button type="button" onClick={() => setLine(null)} className="link mt-3 min-h-11 text-sm">{t("Comprar antes o que está no carrinho", "Check out my bag instead")}</button>}
         </>
       )}
     </div>
@@ -195,7 +195,7 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
 
         <section aria-labelledby="c3">
           <h2 id="c3" className="wide wide-md mb-3">{t("Pagamento", "Payment")}</h2>
-          <p className="lead">{payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O saco fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
+          <p className="lead">{payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O carrinho fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
           <button type="submit" disabled={busy || !payments || !quote?.ok || loading} data-busy={busy} className="btn mt-6 w-full">
             {busy ? t("A abrir o PaySuite", "Opening PaySuite") : quote?.shipping != null ? `${t("Pagar", "Pay")} ${money(quote.total, lang)}` : t("Pagar", "Pay")}
           </button>

@@ -170,6 +170,18 @@ export function Film({ src, poster, className, control = "absolute right-[var(--
   );
 }
 
+/** Menos, quantidade, mais. Nunca passa do que há em stock. */
+export function Stepper({ value, min = 1, max, onChange }: { value: number; min?: number; max: number; onChange: (value: number) => void }) {
+  const { t } = useSite();
+  return (
+    <div className="line flex w-fit items-center border">
+      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= min} className="size-11 cursor-pointer disabled:cursor-default disabled:opacity-35" aria-label={t("Menos um", "One less")}>−</button>
+      <span className="num w-7 text-center" aria-live="polite">{value}</span>
+      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} className="size-11 cursor-pointer disabled:cursor-default disabled:opacity-35" aria-label={t("Mais um", "One more")}>+</button>
+    </div>
+  );
+}
+
 export function TitleFilm({ src, className }: { src: string; className?: string }) {
   return (
     <div className={cn("relative", className)}>

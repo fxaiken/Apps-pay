@@ -7,7 +7,7 @@ import { fit, href, pick } from "@/lib/store/i18n";
 import type { Shot, View } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { useDialog } from "./bag";
-import { FavButton, Film, Img, Notify, Price, Share } from "./bits";
+import { FavButton, Film, Img, Notify, Price, Share, Stepper } from "./bits";
 import { useSite } from "./state";
 
 const viewName = (view: View, t: (pt: string, en: string) => string) => ({ front: t("Frente", "Front"), back: t("Costas", "Back"), detail: t("Detalhe", "Detail"), lifestyle: t("Vestido", "Worn") })[view];
@@ -98,6 +98,7 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
   const [zoom, setZoom] = useState<number | null>(null);
   const [guide, setGuide] = useState(false);
   const [added, setAdded] = useState(false);
+  const [qty, setQty] = useState(1);
   const [docked, setDocked] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   const sizes = useRef<HTMLFieldSetElement>(null);
@@ -107,6 +108,7 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
   const allOut = (product.sizes.length ? product.sizes : [""]).every(out);
   const canBuy = product.buyable && !allOut;
   const count = left(size);
+  const most = Math.min(10, count ?? 10);
 
   useEffect(() => {
     if (!actions.current) return;
@@ -117,6 +119,7 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
 
   function choose(next: string) {
     setSku(next);
+    setQty(1);
     setAdded(false);
     if (size && product.stock[`${next}:${size}`] === 0) setSize("");
     history.replaceState(history.state, "", `${location.pathname}?c=${next}`);
@@ -130,11 +133,11 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
   }
   function add() {
     if (!ready()) return;
-    addToBag({ sku: variant.sku, size, qty: 1 });
+    addToBag({ sku: variant.sku, size, qty });
     setAdded(true);
   }
   function buy() {
-    if (ready()) router.push(href(lang, `/checkout?item=${encodeURIComponent(variant.sku)}${size ? `&size=${encodeURIComponent(size)}` : ""}`));
+    if (ready()) router.push(href(lang, `/checkout?item=${encodeURIComponent(variant.sku)}${size ? `&size=${encodeURIComponent(size)}` : ""}${qty > 1 ? `&qty=${qty}` : ""}`));
   }
 
   const shots = variant.images;
@@ -176,11 +179,11 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
                 <legend className="mb-2">{t("Tamanho", "Size")}{size && <>: <strong>{size}</strong></>}</legend>
                 <div className="grid grid-cols-5 gap-2">
                   {product.sizes.map((s) => (
-                    <button key={s} type="button" disabled={out(s)} aria-pressed={size === s} onClick={() => { setSize(s); setWarn(false); setAdded(false); }} className="chip justify-center">{s}</button>
+                    <button key={s} type="button" disabled={out(s)} aria-pressed={size === s} onClick={() => { setSize(s); setQty(1); setWarn(false); setAdded(false); }} className="chip justify-center">{s}</button>
                   ))}
                 </div>
                 <p role="status" className="min-h-6 pt-1.5 text-sm">
-                  {warn ? <strong>{t("Escolhe um tamanho.", "Choose a size.")}</strong> : size && count !== undefined && count > 0 && count <= 5 ? t(`Restam ${count}.`, `${count} left.`) : ""}
+                  {warn ? <strong>{t("Escolhe um tamanho.", "Choose a size.")}</strong> : size && count !== undefined && count > 0 ? (count <= 3 ? t(`Restam ${count}.`, `${count} left.`) : t(`${count} disponíveis.`, `${count} available.`)) : ""}
                 </p>
                 {product.sizeChart.length > 0 && <button type="button" onClick={() => setGuide(true)} className="link min-h-11 text-sm">{t("Guia de tamanhos", "Size guide")}</button>}
               </fieldset>
@@ -189,7 +192,11 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
             <div ref={actions}>
               {canBuy ? (
                 <div className="flex flex-col gap-2.5">
-                  <button type="button" onClick={add} className="btn">{added ? t("NO SACO. JUNTAR OUTRA", "IN YOUR BAG. ADD ANOTHER") : "ADD TO BAG"}</button>
+                  <div className="mb-3 flex items-end justify-between gap-4">
+                    <div role="group" aria-label={t("Quantidade", "Quantity")}><p className="mb-2" aria-hidden="true">{t("Quantidade", "Quantity")}</p><Stepper value={qty} max={most} onChange={(n) => { setQty(n); setAdded(false); }} /></div>
+                    {qty > 1 && product.price !== null && <p className="pb-2.5">Total: <strong className="num"><Price mzn={product.price * qty} /></strong></p>}
+                  </div>
+                  <button type="button" onClick={add} className="btn">{added ? t("NO CARRINHO. JUNTAR MAIS", "IN YOUR BAG. ADD MORE") : "ADD TO BAG"}</button>
                   <button type="button" onClick={buy} className="btn btn-ghost">BUY NOW</button>
                 </div>
               ) : product.status === "archived" ? (

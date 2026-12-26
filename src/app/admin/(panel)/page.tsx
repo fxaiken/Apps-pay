@@ -19,7 +19,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const log = staff.perms.includes("team") ? await rows("SELECT * FROM audit ORDER BY at DESC LIMIT 12") : [];
   const integrations: [string, boolean, string][] = [
     ["Pagamentos (PaySuite)", Boolean(process.env.PAYSUITE_TOKEN && process.env.PAYSUITE_WEBHOOK_SECRET), "PAYSUITE_TOKEN e PAYSUITE_WEBHOOK_SECRET"],
-    ["Emails (Resend)", mailReady(), "RESEND_API_KEY e MAIL_FROM"], ["Entrar com Google", googleReady(), "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET"],
+    ["Emails (Brevo ou Resend)", mailReady(), "BREVO_API_KEY (ou RESEND_API_KEY) e MAIL_FROM"], ["Entrar com Google", googleReady(), "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET"],
     ["Assistente de compras", Boolean(process.env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"], ["Tarefas automáticas", Boolean(process.env.CRON_SECRET), "CRON_SECRET"],
   ];
   const pct = (n: number) => (m.visitors ? `${((n / m.visitors) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—");

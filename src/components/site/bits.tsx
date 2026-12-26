@@ -89,7 +89,7 @@ export function Countdown({ to, className, reload = true }: { to: string; classN
 /** Inscrição em avisos, com consentimento explícito. */
 export function Notify({ topic, label, className }: { topic: string; label?: string; className?: string }) {
   const { t, lang } = useSite();
-  const [state, setState] = useState<"idle" | "busy" | "done" | "error" | "off">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "mailed" | "error" | "off">("idle");
   const id = useId();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,7 +98,11 @@ export function Notify({ topic, label, className }: { topic: string; label?: str
     const res = await fetch("/api/subscribe", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.get("email"), consent: form.get("consent") === "on", topic, lang }),
     }).catch(() => null);
-    setState(res?.ok ? "done" : res?.status === 503 ? "off" : "error");
+    const mailed = res?.ok && ((await res.json().catch(() => null)) as { mailed?: boolean } | null)?.mailed;
+    setState(mailed ? "mailed" : res?.ok ? "done" : res?.status === 503 ? "off" : "error");
+  }
+  if (state === "mailed") {
+    return <p role="status" className={cn("lead", className)}>{t("Ficaste na lista. Enviámos-te um email; se não o vires, procura no spam.", "You’re on the list. We’ve sent you an email; if you can’t see it, check your spam.")}</p>;
   }
   if (state === "done") {
     return <p role="status" className={cn("lead", className)}>{t("Ficaste na lista. Só te escrevemos sobre isto.", "You’re on the list. We’ll only write about this.")}</p>;

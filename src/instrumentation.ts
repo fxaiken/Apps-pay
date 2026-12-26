@@ -8,7 +8,7 @@ export function register() {
   process.env.CRON_SECRET ||= crypto.randomUUID() + crypto.randomUUID();
   const run = async () => {
     // Sem email não há nada para enviar.
-    if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return;
+    if (!(process.env.BREVO_API_KEY || process.env.RESEND_API_KEY) || !process.env.MAIL_FROM) return;
     try {
       const response = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/cron`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } });
       if (!response.ok) console.error("Tarefas automáticas:", response.status);

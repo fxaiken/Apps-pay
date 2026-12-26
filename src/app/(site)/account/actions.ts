@@ -28,7 +28,7 @@ async function mailToken(userId: string, email: string, purpose: "reset" | "veri
   const url = `${siteUrl()}${href(lang, purpose === "reset" ? "/account/reset" : "/account/verify")}?t=${token}`;
   await sendMail([purpose === "reset"
     ? { to: email, lang, subject: t("Nova palavra-passe", "New password"), text: t("Pediste para mudar a palavra-passe. O link serve durante uma hora e uma só vez. Se não foste tu, ignora este email.", "You asked to change your password. The link works once, for one hour. If this wasn’t you, ignore this email."), action: { label: t("Escolher palavra-passe", "Choose a password"), url } }
-    : { to: email, lang, subject: t("Confirma o teu email", "Confirm your email"), text: t("Confirma que este email é teu para juntarmos à conta as encomendas feitas com ele.", "Confirm this email is yours so we can add orders made with it to your account."), action: { label: t("Confirmar", "Confirm"), url } }]);
+    : { to: email, lang, subject: t("Confirma o teu email", "Confirm your email"), text: t("A tua conta NIGHTRAID está criada. Confirma que este email é teu para juntarmos à conta as encomendas feitas com ele.", "Your NIGHTRAID account is ready. Confirm this email is yours so we can add orders made with it to your account."), action: { label: t("Confirmar", "Confirm"), url } }]);
 }
 
 export async function signIn(_: FormState, data: FormData): Promise<FormState> {

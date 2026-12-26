@@ -19,7 +19,7 @@ export default async function NoticesPage() {
     <div className="max-w-3xl"><h1>Avisos e newsletter</h1><p className="quiet my-3">Todas estas pessoas pediram para receber. As listas de espera recebem um só aviso; a newsletter e os emails levam sempre o link para sair. O aviso de abertura de um episódio com data é enviado sozinho pela tarefa automática.</p>
       <section className="box mb-5"><h2>Inscritos</h2>{list.length ? <table><thead><tr><th>Lista</th><th>Pessoas</th><th>Ainda sem aviso</th></tr></thead><tbody>{list.map((l) => <tr key={String(l.topic)}><td>{name(String(l.topic))}</td><td>{Number(l.n)}</td><td>{Number(l.fresh)}</td></tr>)}</tbody></table> : <p className="mt-2">Ainda ninguém se inscreveu.</p>}</section>
       <section className="box"><h2 className="mb-3">Enviar aviso</h2>
-        {!mailReady() ? <p>Para enviar, liga o serviço de email: RESEND_API_KEY e MAIL_FROM.</p> : !list.length ? <p>Quando houver inscritos, envias daqui.</p> : (
+        {!mailReady() ? <p>Para enviar, liga o serviço de email: BREVO_API_KEY (ou RESEND_API_KEY) e MAIL_FROM.</p> : !list.length ? <p>Quando houver inscritos, envias daqui.</p> : (
           <ActionForm action={sendNotice} submit="Enviar" confirm="Enviar agora a toda a lista?">
             <label><span className="text-sm">Lista</span><select name="topic" className="field">{list.map((l) => <option key={String(l.topic)} value={String(l.topic)}>{name(String(l.topic))}</option>)}</select></label>
             <div className="grid gap-4 md:grid-cols-2"><Field label="Assunto em português" name="subjectPt" required /><Field label="Assunto em inglês" name="subjectEn" /></div>

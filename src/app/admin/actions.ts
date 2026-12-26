@@ -165,7 +165,7 @@ export async function answerMessage(_: FormState, data: FormData): Promise<FormS
 
 export async function sendNotice(_: FormState, data: FormData): Promise<FormState> {
   const staff = await requireStaff("marketing");
-  if (!mailReady()) return { error: "O serviço de email não está ligado (RESEND_API_KEY e MAIL_FROM)." };
+  if (!mailReady()) return { error: "O serviço de email não está ligado (BREVO_API_KEY (ou RESEND_API_KEY) e MAIL_FROM)." };
   const topic = str(data, "topic");
   const path = str(data, "path");
   const subject = { pt: str(data, "subjectPt"), en: str(data, "subjectEn") || str(data, "subjectPt") };

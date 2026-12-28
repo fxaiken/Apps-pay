@@ -8,3 +8,4 @@ keystore.properties
 *.apk
 *.aab
 test-output/
+__pycache__/

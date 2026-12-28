@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name" translatable="false">Alinhavo</string>
+    <string name="broken">The Alinhavo screen closed unexpectedly. Update Android System WebView and Chrome in the Play Store, then tap here.</string>
+    <color name="ground">#ECEFF1</color>
+    <color name="icon">#D93A17</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

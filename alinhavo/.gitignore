@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.gradle/
+build/
+local.properties
+keystore.properties
+*.jks
+*.apk
+*.aab
+test-output/

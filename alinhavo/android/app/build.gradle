@@ -1,0 +1,38 @@
+plugins { id "com.android.application" }
+
+// Chave de assinatura: keystore.properties fica fora do git.
+def keys = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace "app.alinhavo.studio"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    defaultConfig {
+        applicationId "app.alinhavo.studio"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+    }
+    if (keyFile.exists()) {
+        signingConfigs { release { storeFile rootProject.file(keys.storeFile); storePassword keys.storePassword; keyAlias keys.keyAlias; keyPassword keys.storePassword } }
+    }
+    buildTypes { release { minifyEnabled false; if (keyFile.exists()) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("web").get().asFile]
+}
+
+// Copia a app web já compilada (npm run build em ../web) para os recursos do APK.
+def copyWeb = tasks.register("copyWeb", Sync) {
+    from("../../web/dist") { into "www" }
+    into layout.buildDirectory.dir("web")
+    doFirst { if (!file("../../web/dist/index.html").exists()) throw new GradleException("Falta compilar: cd ../web && npm run build") }
+}
+tasks.named("preBuild") { dependsOn copyWeb }
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.14.0"
+    implementation "androidx.core:core:1.16.0"
+}

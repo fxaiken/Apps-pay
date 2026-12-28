@@ -1,0 +1,49 @@
+{
+  "name": "alinhavo-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "thumbs": "node scripts/thumbs.mjs",
+    "test": "node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/abril-fatface": "^6.0.0",
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/bebas-neue": "^6.0.0",
+    "@fontsource/black-ops-one": "^6.0.1",
+    "@fontsource/bungee-shade": "^6.0.1",
+    "@fontsource/creepster": "^6.0.0",
+    "@fontsource/dela-gothic-one": "^6.0.0",
+    "@fontsource/graduate": "^6.0.1",
+    "@fontsource/metal-mania": "^6.0.0",
+    "@fontsource/monoton": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.1",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@fontsource/playfair-display": "^6.0.1",
+    "@fontsource/press-start-2p": "^6.0.0",
+    "@fontsource/righteous": "^6.0.0",
+    "@fontsource/rock-salt": "^6.0.0",
+    "@fontsource/rubik-glitch": "^6.0.0",
+    "@fontsource/rubik-wet-paint": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.1",
+    "@fontsource/syncopate": "^6.0.0",
+    "@fontsource/unifrakturcook": "^6.0.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

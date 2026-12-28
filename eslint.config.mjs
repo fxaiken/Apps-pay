@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // App Android independente, com a sua própria configuração.
+    "alinhavo/**",
   ]),
 ]);
 

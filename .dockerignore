@@ -39,6 +39,9 @@ CLAUDE.md
 docs
 scripts
 
+# App Android (não faz parte do site)
+alinhavo
+
 # Docker files themselves (no need to copy into image)
 Dockerfile
 docker-compose.yml

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { clearBag } from "./state";
 
-/** Esvazia o saco só depois de o PaySuite confirmar o pagamento. */
+/** Esvazia o carrinho quando a encomenda está paga, ou registada para pagar pelo Instagram. */
 export function Paid() {
   useEffect(() => {
     if (sessionStorage.getItem("nr.paying") === "bag") clearBag();

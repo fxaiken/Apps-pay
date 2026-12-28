@@ -3,6 +3,7 @@ import type { Row } from "@libsql/client";
 import { siteUrl, stockKey } from "./content";
 import { getDb, one, rows, run } from "./db";
 import { href, money, tx } from "./i18n";
+import { IG } from "./instagram";
 import { mailReady, sendMail } from "./mail";
 import type { OrderDetails } from "./order";
 import type { CartLine } from "./types";
@@ -12,6 +13,8 @@ export type OrderStatus = "new" | "preparing" | "shipped" | "delivered" | "cance
 
 export interface Order {
   id: string;
+  /** Pagamento combinado no Instagram, confirmado à mão pela equipa. */
+  manual: boolean;
   userId: string | null;
   payment: Payment;
   status: OrderStatus;
@@ -21,10 +24,14 @@ export interface Order {
   data: OrderDetails;
 }
 
+/** Tempo que uma encomenda por pagar segura o stock: duas horas no PaySuite, um dia no Instagram. */
 const HOLD = 2 * 3_600_000;
+const HOLD_MANUAL = 24 * 3_600_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const HELD = `created_at>(CASE WHEN payment_id LIKE '${IG}%' THEN ? ELSE ? END)`;
 
 const toOrder = (row: Row): Order => ({
-  id: String(row.id), userId: row.user_id ? String(row.user_id) : null, payment: row.payment as Payment, status: row.status as OrderStatus,
+  id: String(row.id), manual: String(row.payment_id ?? "").startsWith(IG), userId: row.user_id ? String(row.user_id) : null, payment: row.payment as Payment, status: row.status as OrderStatus,
   tracking: String(row.tracking ?? ""), total: Number(row.total), createdAt: String(row.created_at), data: JSON.parse(String(row.data)) as OrderDetails,
 });
 
@@ -76,9 +83,10 @@ export async function unreserve(items: CartLine[]): Promise<void> {
 }
 
 /** Devolve o stock de encomendas que ficaram por pagar. */
-async function releaseStale(): Promise<void> {
-  const stale = await rows("UPDATE orders SET reserved=0 WHERE reserved=1 AND payment='pending' AND created_at<? RETURNING data", [new Date(Date.now() - HOLD).toISOString()]);
+export async function releaseStale(): Promise<number> {
+  const stale = await rows(`UPDATE orders SET reserved=0 WHERE reserved=1 AND payment='pending' AND NOT ${HELD} RETURNING data`, [ago(HOLD_MANUAL), ago(HOLD)]);
   for (const row of stale) await restock((JSON.parse(String(row.data)) as OrderDetails).items);
+  return stale.length;
 }
 
 export async function createOrder(id: string, paymentId: string, userId: string | null, order: OrderDetails, cartId: string): Promise<void> {
@@ -90,7 +98,7 @@ export async function createOrder(id: string, paymentId: string, userId: string 
 
 export async function promoUses(code: string): Promise<number> {
   if (!code || !(await getDb())) return 0;
-  const row = await one("SELECT COUNT(*) n FROM orders WHERE UPPER(promo)=? AND (payment='paid' OR (payment='pending' AND created_at>?))", [code.trim().toUpperCase(), new Date(Date.now() - HOLD).toISOString()]);
+  const row = await one(`SELECT COUNT(*) n FROM orders WHERE UPPER(promo)=? AND (payment='paid' OR (payment='pending' AND ${HELD}))`, [code.trim().toUpperCase(), ago(HOLD_MANUAL), ago(HOLD)]);
   return Number(row?.n ?? 0);
 }
 
@@ -121,6 +129,7 @@ export async function settlePayment(id: string, result: "paid" | "failed", amoun
 }
 
 const COPY = {
+  received: { pt: ["Encomenda registada", "Registámos a tua encomenda. Falta combinar o pagamento connosco pelo Instagram. As peças ficam guardadas durante 24 horas."], en: ["Order registered", "We’ve registered your order. The payment still has to be arranged with us on Instagram. Your pieces are on hold for 24 hours."] },
   paid: { pt: ["Encomenda confirmada", "Recebemos o pagamento. Avisamos-te quando a encomenda sair."], en: ["Order confirmed", "We’ve received your payment. We’ll let you know when your order is on its way."] },
   shipped: { pt: ["A tua encomenda saiu", "A encomenda está a caminho."], en: ["Your order is on its way", "Your order has shipped."] },
   delivered: { pt: ["Encomenda entregue", "A encomenda foi dada como entregue. Se algo não estiver bem, responde-nos pelo apoio."], en: ["Order delivered", "Your order was marked as delivered. If anything isn’t right, get in touch through support."] },

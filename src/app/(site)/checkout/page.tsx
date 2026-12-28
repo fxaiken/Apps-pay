@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Checkout } from "@/components/site/checkout";
 import { getUser } from "@/lib/store/auth";
 import { rows } from "@/lib/store/db";
+import { instagramProfile } from "@/lib/store/instagram";
 import { mailReady } from "@/lib/store/mail";
 import { paymentsAvailable } from "@/lib/store/paysuite";
 import { findSku } from "@/lib/store/quote";
@@ -38,7 +39,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </fieldset>
         </form>
       ) : (
-        <Checkout direct={found ? { sku: item, size, qty: Math.min(10, Math.max(1, Math.floor(Number(get("qty"))) || 1)) } : null} restore={get("cart")} initialPromo={get("promo")} zones={store.docs.zone.filter((z) => z.active)} payments={paymentsAvailable()} reminders={mailReady()} email={user?.email ?? ""} addresses={addresses} />
+        <Checkout direct={found ? { sku: item, size, qty: Math.min(10, Math.max(1, Math.floor(Number(get("qty"))) || 1)) } : null} restore={get("cart")} initialPromo={get("promo")} zones={store.docs.zone.filter((z) => z.active)} payments={paymentsAvailable() ? "paysuite" : instagramProfile(store.settings.instagram) ? "instagram" : null} reminders={mailReady()} email={user?.email ?? ""} addresses={addresses} />
       )}
     </div>
   );

@@ -34,6 +34,7 @@ Os métodos (cartões, M-Pesa, e-Mola) são os que a tua conta PaySuite tiver at
 
 | Para quê | Variáveis | Sem elas |
 |---|---|---|
+| Pagamento combinado no Instagram | Painel: **Definições → Instagram** | Só é usado enquanto não houver PaySuite. Sem nenhum dos dois, não se pode encomendar |
 | Emails: resposta a quem se inscreve, confirmações, senha esquecida, avisos | `BREVO_API_KEY` (sem domínio próprio) ou `RESEND_API_KEY` (com domínio verificado), e `MAIL_FROM` | Nada é enviado; respondes pelo teu email |
 | Entrar com Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | O botão não aparece |
 | Assistente de compras | `ANTHROPIC_API_KEY` | O assistente não aparece; a pesquisa funciona na mesma |

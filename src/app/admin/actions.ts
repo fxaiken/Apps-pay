@@ -105,7 +105,9 @@ export async function updateOrder(_: FormState, data: FormData): Promise<FormSta
   const now = new Date().toISOString();
   const tracking = str(data, "tracking", 400);
   await run("UPDATE orders SET status=?, tracking=?, updated_at=? WHERE id=?", [status, tracking, now, order.id]);
-  if (status === "cancelled" && order.status !== "cancelled" && data.get("restock") === "on") for (const i of order.data.items) await run("UPDATE stock SET qty=qty+? WHERE key=?", [i.qty, stockKey(i.sku, i.size)]);
+  // Uma encomenda por pagar só tem stock reservado: cancelar liberta-o, sem o contar duas vezes.
+  if (status === "cancelled" && order.payment === "pending") await settlePayment(order.id, "failed");
+  else if (status === "cancelled" && order.status !== "cancelled" && data.get("restock") === "on") for (const i of order.data.items) await run("UPDATE stock SET qty=qty+? WHERE key=?", [i.qty, stockKey(i.sku, i.size)]);
   if (status !== order.status && (status === "shipped" || status === "delivered")) await mailOrder({ ...order, tracking, status }, status);
   await audit(staff, `Encomenda ${order.id}: ${status}`);
   revalidatePath("/admin", "layout");

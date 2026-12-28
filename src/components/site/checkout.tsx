@@ -24,7 +24,7 @@ function failText(code: string, t: (pt: string, en: string) => string): string {
     PRICE_CHANGED: t("O preço ou os portes mudaram. Confirma o novo total e tenta de novo.", "The price or shipping changed. Check the new total and try again."),
     SKU_NOT_FOUND: t("Um dos artigos já não está na loja.", "One of the items is no longer in the shop."),
     TOO_MANY: t("Demasiadas tentativas. Espera uns minutos.", "Too many attempts. Wait a few minutes."),
-    PAYMENT_FAILED: t("Não foi possível abrir o PaySuite. Tenta de novo com os mesmos dados.", "Couldn’t open PaySuite. Try again with the same details."),
+    PAYMENT_FAILED: t("Não foi possível continuar. Tenta de novo com os mesmos dados.", "Something went wrong. Try again with the same details."),
   };
   return texts[code as Failure] ?? texts.PAYMENT_FAILED;
 }
@@ -34,7 +34,7 @@ interface CheckoutProps {
   restore: string;
   initialPromo: string;
   zones: Zone[];
-  payments: boolean;
+  payments: "paysuite" | "instagram" | null;
   reminders: boolean;
   email: string;
   addresses: Address[];
@@ -195,9 +195,9 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
 
         <section aria-labelledby="c3">
           <h2 id="c3" className="wide wide-md mb-3">{t("Pagamento", "Payment")}</h2>
-          <p className="lead">{payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O carrinho fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
+          <p className="lead">{payments === "instagram" ? t("Combinas o pagamento connosco no Instagram. Registamos a encomenda e guardamos as peças durante 24 horas.", "You’ll arrange payment with us on Instagram. We’ll register your order and hold the pieces for 24 hours.") : payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O carrinho fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
           <button type="submit" disabled={busy || !payments || !quote?.ok || loading} data-busy={busy} className="btn mt-6 w-full">
-            {busy ? t("A abrir o PaySuite", "Opening PaySuite") : quote?.shipping != null ? `${t("Pagar", "Pay")} ${money(quote.total, lang)}` : t("Pagar", "Pay")}
+            {payments === "instagram" ? (busy ? t("A registar", "Registering") : t("Encomendar pelo Instagram", "Order through Instagram")) : busy ? t("A abrir o PaySuite", "Opening PaySuite") : quote?.shipping != null ? `${t("Pagar", "Pay")} ${money(quote.total, lang)}` : t("Pagar", "Pay")}
           </button>
           <p role="alert" className="mt-3 min-h-6 font-semibold">{error}</p>
         </section>

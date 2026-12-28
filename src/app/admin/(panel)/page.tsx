@@ -4,6 +4,7 @@ import { RevenueChart } from "@/components/admin/revenue";
 import { getStaff, googleReady } from "@/lib/store/auth";
 import { rows } from "@/lib/store/db";
 import { day, money } from "@/lib/store/i18n";
+import { IG } from "@/lib/store/instagram";
 import { mailReady } from "@/lib/store/mail";
 import { metrics } from "@/lib/store/metrics";
 
@@ -23,7 +24,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ["Assistente de compras", Boolean(process.env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"], ["Tarefas automáticas", Boolean(process.env.CRON_SECRET), "CRON_SECRET"],
   ];
   const pct = (n: number) => (m.visitors ? `${((n / m.visitors) * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%` : "—");
-  const todo: [number, string, string][] = [[m.open, "Encomendas pagas por enviar", "/admin/orders?ver=open"], [m.mismatch, "Pagamentos com valor a verificar", "/admin/orders?ver=pending"], [m.returns, "Devoluções por responder", "/admin/returns"], [m.reviews, "Avaliações por verificar", "/admin/reviews"], [m.messages, "Mensagens por responder", "/admin/messages"]];
+  const [arrange] = await rows("SELECT COUNT(*) n FROM orders WHERE payment='pending' AND payment_id LIKE ?", [`${IG}%`]);
+  const todo: [number, string, string][] = [[Number(arrange?.n ?? 0), "Encomendas à espera de pagamento pelo Instagram", "/admin/orders?ver=pending"], [m.open, "Encomendas pagas por enviar", "/admin/orders?ver=open"], [m.mismatch, "Pagamentos com valor a verificar", "/admin/orders?ver=pending"], [m.returns, "Devoluções por responder", "/admin/returns"], [m.reviews, "Avaliações por verificar", "/admin/reviews"], [m.messages, "Mensagens por responder", "/admin/messages"]];
   const waiting = todo.filter(([n]) => n);
   return (
     <div className="flex flex-col gap-6">

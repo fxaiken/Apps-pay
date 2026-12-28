@@ -7,9 +7,9 @@ import { assetUrl } from "./store";
 let show: (m: string) => void = () => {};
 export const toast = (m: string) => show(m);
 export function Toaster() {
-  const [m, set] = useState("");
-  useEffect(() => { let h = 0; show = (x) => { set(x); clearTimeout(h); h = window.setTimeout(() => set(""), 3200); }; }, []);
-  return <div className={"toast" + (m ? " on" : "")} role="status">{m}</div>;
+  const [m, set] = useState(""), [on, setOn] = useState(false);
+  useEffect(() => { let h = 0; show = (x) => { set(x); setOn(true); clearTimeout(h); h = window.setTimeout(() => setOn(false), 3200); }; }, []);
+  return <div className={"toast" + (on ? " on" : "")} role="status">{m}</div>;
 }
 
 export function useBack(active: boolean, fn: () => void) {

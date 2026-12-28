@@ -2,7 +2,7 @@ import { t } from "./i18n";
 
 /** Contorno recortado: união de `add` menos `cut`. Unidades 0–1000, y para baixo. */
 export type Clip = { add: string[]; cut?: string[] };
-export type Seam = { d: string; w?: number; kind?: "seam" | "stitch" | "rib" | "zip" | "patch" | "fill" };
+export type Seam = { d: string; w?: number; kind?: "seam" | "stitch" | "rib" | "zip" | "patch" | "fill"; /** Só na vista plana: em 3D é uma peça à parte. */ flat?: boolean };
 export type Extra = "drawstring" | "zipper" | "buttons" | "brim" | "straps" | "waistcord";
 export type Category = "tops" | "hoodies" | "sweats" | "shorts" | "pants" | "shirts" | "jackets" | "dresses" | "hats" | "acc";
 
@@ -24,21 +24,29 @@ export type Garment = {
   /** Centro e largura da zona de estampagem principal. */
   print: { x: number; y: number; w: number; h: number };
   sleeves?: { x: number; y: number };
+  /** Medidas do molde; `models/bake.py` usa-as para fazer o manequim. */
+  up?: Upper;
+  leg?: Legs;
 };
 
 const f = (n: number) => Math.round(n * 10) / 10;
 const APPAREL = ["XS", "S", "M", "L", "XL", "2XL"];
 
+type Legs = { waist: number; hip: number; out: number; inn: number; len: number; gather?: boolean };
 type Upper = {
   w: number; hem: number; len: number; sh: number; ang: number; sl: number; cuff: number;
   neck: number; depth: number; tank?: boolean; hood?: boolean; ribbed?: boolean; vee?: boolean; flare?: boolean;
 };
 
+/** Altura da axila; igual em models/bodies.py. */
+const armpit = (p: Upper) => (p.tank ? 172 + 190 : 198 + (p.sl > 300 ? 176 : 150));
+
 /** Desenha metade da peça e espelha-a. `ext` prolonga punhos e bainha, para que fiquem abertos no 3D. */
 function upperPath(p: Upper, depth: number, ext: number): string {
   const ny = 150, sy = ny + (p.tank ? 22 : 48), a = (p.ang * Math.PI) / 180, C = Math.cos(a), N = Math.sin(a);
   const ox = p.sh + p.sl * C, oy = sy + p.sl * N, ix = ox - p.cuff * N, iy = oy + p.cuff * C;
-  const ay = sy + (p.tank ? 190 : 150), mid = (ay + p.len) / 2, waist = p.flare ? p.w * 0.86 : (p.w + p.hem) / 2 - 3;
+  const ux = p.sl > 300 ? 0.42 : 0.35, uy = p.sl > 300 ? 0.33 : 0.12; // curva debaixo do braço; igual em models/bodies.py
+  const ay = armpit(p), mid = (ay + p.len) / 2, waist = p.flare ? p.w * 0.86 : (p.w + p.hem) / 2 - 3;
   const R = (x: number, y: number) => `${f(500 + x)} ${f(y)}`, l = (x: number, y: number) => R(-x, y);
   // o prolongamento parte sempre do contorno real: assim a frente e as costas fecham sem frestas
   const top = ext && !p.hood ? 40 : ny, s = ext * 0.5;
@@ -51,7 +59,7 @@ function upperPath(p: Upper, depth: number, ext: number): string {
   else {
     d += `Q${R(p.sh * 0.75, ny + 18)} ${R(p.sh, sy)}Q${R(p.sh + p.sl * C * 0.45, sy + p.sl * N * 0.3)} ${R(ox, oy)}`;
     if (ext) d += `L${R(ox + s * C, oy + s * N)}L${R(ix + s * C, iy + s * N)}`;
-    d += `L${R(ix, iy)}Q${R(p.w + (ix - p.w) * 0.35, ay + 18)} ${R(p.w, ay)}`;
+    d += `L${R(ix, iy)}Q${R(p.w + (ix - p.w) * ux, ay + (iy - ay) * uy)} ${R(p.w, ay)}`;
   }
   d += `Q${R(waist, mid)} ${R(p.hem, p.len)}`;
   d += ext ? `V${p.len + ext}L${l(p.hem, p.len + ext)}L${l(p.hem, p.len)}` : `Q500 ${f(p.len + 16)} ${l(p.hem, p.len)}`;
@@ -59,18 +67,19 @@ function upperPath(p: Upper, depth: number, ext: number): string {
   if (p.tank && ext) d += `L${l(p.w + 110, ay)}L${l(p.sh + 110, sy + 40)}L${l(p.sh, sy)}`;
   else if (p.tank) d += `C${l(p.w - 45, ay - 20)} ${l(p.sh - 12, sy + 90)} ${l(p.sh, sy)}`;
   else {
-    d += `Q${l(p.w + (ix - p.w) * 0.35, ay + 18)} ${l(ix, iy)}`;
+    d += `Q${l(p.w + (ix - p.w) * ux, ay + (iy - ay) * uy)} ${l(ix, iy)}`;
     if (ext) d += `L${l(ix + s * C, iy + s * N)}L${l(ox + s * C, oy + s * N)}`;
     d += `L${l(ox, oy)}Q${l(p.sh + p.sl * C * 0.45, sy + p.sl * N * 0.3)} ${l(p.sh, sy)}Q${l(p.sh * 0.75, ny + 18)} ${l(p.neck, ny)}`;
   }
-  return d + "Z";
+  return `${d}L${l(p.neck, ny)}Z`;
 }
 
 const HOOD = "M352 214C338 120 372 26 500 20C628 26 662 120 648 214C610 262 390 262 352 214Z";
-const HOOD_HOLE = "M500 62C566 64 588 118 574 172C560 214 526 232 500 240C474 232 440 214 426 172C412 118 434 64 500 62Z";
+const HOOD_EDGE = "M500 58C566 60 590 118 577 176C563 222 528 243 500 252C472 243 437 222 423 176C410 118 434 60 500 58Z";
+const HOOD_HOLE = "M500 74C556 76 574 124 562 172C550 210 522 228 500 236C478 228 450 210 438 172C426 124 444 76 500 74Z";
 
 function upper(p: Upper, o: Partial<Garment> & Pick<Garment, "id" | "name" | "cat" | "cost">, extraSeams: Seam[] = []): Garment {
-  const sy = 150 + (p.tank ? 22 : 48), ay = sy + (p.tank ? 190 : 150);
+  const sy = 150 + (p.tank ? 22 : 48), ay = armpit(p);
   const a = (p.ang * Math.PI) / 180;
   const cx = p.sh + p.sl * Math.cos(a), cy = sy + p.sl * Math.sin(a);
   const ix = cx - p.cuff * Math.sin(a), iy = cy + p.cuff * Math.cos(a);
@@ -103,45 +112,45 @@ function upper(p: Upper, o: Partial<Garment> & Pick<Garment, "id" | "name" | "ca
   return {
     body: [upperPath(p, 0, 130), ...(p.hood ? [HOOD] : [])],
     front: p.hood ? { add: [filled, HOOD], cut: [HOOD_HOLE] } : { add: [base] },
-    back: p.hood ? { add: [filled, HOOD] } : { add: [upperPath({ ...p, vee: false }, 14, 0)] },
-    seamsFront: [...sleeve, ...hem, ...neck(p.depth), ...hoodSeam, ...(p.hood ? [{ d: HOOD_HOLE, w: 30, kind: "stitch" as const }] : []), ...extraSeams],
-    seamsBack: [...sleeve, ...hem, ...(p.vee ? [] : neck(14)), ...hoodSeam, ...(p.hood ? [{ d: "M500 20V244" }] : [])],
-    extras: [], thick: 100, folds: 1, sizes: APPAREL,
+    back: p.hood ? { add: [filled, HOOD] } : { add: [upperPath({ ...p, vee: false }, p.tank ? 66 : 14, 0)] },
+    seamsFront: [...sleeve, ...hem, ...neck(p.depth), ...hoodSeam, ...(p.hood ? [{ d: HOOD_EDGE, w: 30, kind: "stitch" as const }] : []), ...extraSeams],
+    seamsBack: [...sleeve, ...hem, ...(p.vee ? [] : neck(p.tank ? 66 : 14)), ...hoodSeam, ...(p.hood ? [{ d: "M500 20V244" }] : [])],
+    up: p, extras: [], thick: 100, folds: 1, sizes: APPAREL,
     print: { x: 500, y: p.hood ? 465 : 400, w: p.w * 1.35, h: Math.min(420, p.len - 370) },
     sleeves: p.tank ? undefined : { x: p.sh + p.sl * Math.cos(a) * 0.55 - p.cuff * 0.32, y: sy + p.sl * Math.sin(a) * 0.55 + p.cuff * 0.22 },
     ...o,
   };
 }
 
-function legs(q: { waist: number; hip: number; out: number; inn: number; len: number; gather?: boolean }, o: Partial<Garment> & Pick<Garment, "id" | "name" | "cat" | "cost">, extra: Seam[] = []): Garment {
+function legs(q: Legs, o: Partial<Garment> & Pick<Garment, "id" | "name" | "cat" | "cost">, extra: Seam[] = []): Garment {
   const path = (e: number) => {
     const top = 100 - e, R = (x: number) => f(500 + x), L = (x: number) => f(500 - x), knee = (420 + q.len) / 2;
     const kOut = q.gather ? q.hip + 14 : (q.hip + q.out) / 2 + 6, end = e ? `V${q.len + e}` : "";
-    return `M${L(q.waist)} ${top}H${R(q.waist)}V100C${R(q.waist + 16)} 200 ${R(q.hip)} 260 ${R(q.hip)} 340Q${R(kOut)} ${knee} ${R(q.out)} ${q.len}${end}H${R(q.inn)}V${q.len}Q${R(q.inn * 0.55)} ${knee} ${R(5)} 455H${L(5)}Q${L(q.inn * 0.55)} ${knee} ${L(q.inn)} ${q.len}${end}H${L(q.out)}V${q.len}Q${L(kOut)} ${knee} ${L(q.hip)} 340C${L(q.hip)} 260 ${L(q.waist + 16)} 200 ${L(q.waist)} 100Z`;
+    return `M${L(q.waist)} ${top}H${R(q.waist)}V100C${R(q.waist + 12)} 200 ${R(q.hip)} 260 ${R(q.hip)} 340Q${R(kOut)} ${knee} ${R(q.out)} ${q.len}${end}H${R(q.inn)}V${q.len}Q${R(q.inn * 0.55)} ${knee} ${R(5)} 425H${L(5)}Q${L(q.inn * 0.55)} ${knee} ${L(q.inn)} ${q.len}${end}H${L(q.out)}V${q.len}Q${L(kOut)} ${knee} ${L(q.hip)} 340C${L(q.hip)} 260 ${L(q.waist + 12)} 200 ${L(q.waist)} 100Z`;
   };
   const seams = (back: boolean): Seam[] => [
-    { d: "M150 100H850V152H150Z", kind: "rib" }, { d: "M150 152H850" }, { d: back ? "M500 152V455" : "M500 152Q506 330 500 455" },
+    { d: "M150 100H850V152H150Z", kind: "rib" }, { d: "M150 152H850" }, { d: back ? "M500 152V425" : "M500 152Q506 320 500 425" },
     ...(q.gather ? [{ d: `M100 ${q.len - 46}H900V${q.len + 20}H100Z`, kind: "rib" as const }, { d: `M100 ${q.len - 46}H900` }] : [{ d: `M100 ${q.len - 20}H900`, kind: "stitch" as const }]),
     ...(back ? [{ d: "M560 215H640V310L600 326L560 310Z", kind: "patch" as const }] : [{ d: `M${500 - q.waist + 18} 156Q${500 - q.hip + 40} 240 ${500 - q.hip} 292M${500 + q.waist - 18} 156Q${500 + q.hip - 40} 240 ${500 + q.hip} 292`, kind: "stitch" as const }]),
   ];
   return {
     body: [path(90)], front: { add: [path(0)] }, back: { add: [path(0)] },
-    seamsFront: [...seams(false), ...extra], seamsBack: seams(true), extras: ["waistcord"], thick: 84, folds: 1, sizes: APPAREL,
+    seamsFront: [...seams(false), ...extra], seamsBack: seams(true), leg: q, extras: ["waistcord"], thick: 84, folds: 1, sizes: APPAREL,
     print: { x: 600, y: 330, w: 120, h: 160 }, ...o,
   };
 }
 
-const TEE: Upper = { w: 208, hem: 204, len: 850, sh: 196, ang: 50, sl: 178, cuff: 150, neck: 82, depth: 52 };
-const OVER: Upper = { w: 246, hem: 242, len: 830, sh: 242, ang: 56, sl: 200, cuff: 168, neck: 84, depth: 46 };
-const LONG: Upper = { w: 206, hem: 202, len: 850, sh: 194, ang: 70, sl: 520, cuff: 84, neck: 82, depth: 50 };
-const SWEAT: Upper = { w: 226, hem: 206, len: 800, sh: 214, ang: 69, sl: 510, cuff: 88, neck: 84, depth: 44, ribbed: true };
-const HOODIE: Upper = { ...SWEAT, w: 230, len: 830, hem: 210, neck: 120, depth: 0, hood: true };
+const TEE: Upper = { w: 220, hem: 218, len: 850, sh: 204, ang: 52, sl: 212, cuff: 150, neck: 86, depth: 80 };
+const OVER: Upper = { w: 246, hem: 242, len: 830, sh: 242, ang: 54, sl: 230, cuff: 168, neck: 88, depth: 76 };
+const LONG: Upper = { w: 220, hem: 216, len: 850, sh: 204, ang: 70, sl: 520, cuff: 122, neck: 86, depth: 78 };
+const SWEAT: Upper = { w: 268, hem: 252, len: 780, sh: 236, ang: 69, sl: 500, cuff: 150, neck: 88, depth: 70, ribbed: true };
+const HOODIE: Upper = { ...SWEAT, w: 272, len: 800, hem: 256, neck: 120, depth: 0, hood: true };
 
-const KANGAROO: Seam = { d: "M385 590H615L672 700V776H328V700Z", kind: "patch" };
+const KANGAROO: Seam = { d: "M385 566H615L672 674V738H328V674Z", kind: "patch" };
 const CHEST_POCKET: Seam = { d: "M560 330H640V420L600 436L560 420Z", kind: "patch" };
 const WELT: Seam = { d: "M340 600L318 720M660 600L682 720", w: 9, kind: "seam" };
 const zip = (y0: number, y1: number): Seam => ({ d: `M500 ${y0}V${y1}`, w: 15, kind: "zip" });
-const COLLAR: Seam = { d: "M410 140L500 214L448 268L384 170ZM590 140L500 214L552 268L616 170Z", kind: "patch" };
+const COLLAR: Seam = { d: "M410 140L500 214L448 268L384 170ZM590 140L500 214L552 268L616 170Z", kind: "patch", flat: true };
 
 const TEE_C = "tops", ONE = ["U"];
 
@@ -149,38 +158,38 @@ export const GARMENTS: Garment[] = [
   upper(TEE, { id: "tee", name: ["T-shirt clássica", "Classic tee"], cat: TEE_C, cost: 7 }),
   upper(OVER, { id: "tee-over", name: ["T-shirt oversized", "Oversized tee"], cat: TEE_C, cost: 9.5 }),
   upper({ ...OVER, len: 690 }, { id: "tee-boxy", name: ["T-shirt boxy curta", "Boxy crop tee"], cat: TEE_C, cost: 9 }),
-  upper({ ...TEE, w: 186, hem: 192, len: 800, sh: 170, sl: 130, cuff: 124, vee: true, depth: 104 }, { id: "tee-v", name: ["T-shirt decote em V", "V-neck tee"], cat: TEE_C, cost: 7.5 }),
+  upper({ ...TEE, w: 186, hem: 192, len: 800, sh: 170, ang: 46, sl: 165, cuff: 112, vee: true, depth: 104 }, { id: "tee-v", name: ["T-shirt decote em V", "V-neck tee"], cat: TEE_C, cost: 7.5 }),
   upper({ ...TEE, len: 900 }, { id: "tee-pocket", name: ["T-shirt com bolso", "Pocket tee"], cat: TEE_C, cost: 8.5 }, [CHEST_POCKET]),
-  upper({ ...TEE, w: 176, hem: 180, len: 600, sh: 160, sl: 108, cuff: 112 }, { id: "tee-baby", name: ["Baby tee", "Baby tee"], cat: TEE_C, cost: 7.5 }),
+  upper({ ...TEE, w: 176, hem: 180, len: 600, sh: 160, ang: 44, sl: 132, cuff: 98 }, { id: "tee-baby", name: ["Baby tee", "Baby tee"], cat: TEE_C, cost: 7.5 }),
   upper(LONG, { id: "long", name: ["Manga comprida", "Long sleeve"], cat: TEE_C, cost: 10.5 }),
-  upper({ ...OVER, ang: 70, sl: 470, cuff: 104 }, { id: "long-over", name: ["Manga comprida larga", "Oversized long sleeve"], cat: TEE_C, cost: 12 }),
-  upper({ ...TEE, tank: true, sh: 146, neck: 98, depth: 122, w: 200 }, { id: "tank", name: ["Top de alças", "Tank top"], cat: TEE_C, cost: 7 }),
-  upper({ ...TEE, tank: true, sh: 200, neck: 92, depth: 60, w: 222, hem: 222 }, { id: "jersey", name: ["Camisola de basquete", "Basketball jersey"], cat: TEE_C, cost: 13 }),
+  upper({ ...OVER, ang: 70, sl: 470, cuff: 146 }, { id: "long-over", name: ["Manga comprida larga", "Oversized long sleeve"], cat: TEE_C, cost: 12 }),
+  upper({ ...TEE, tank: true, sh: 146, neck: 86, depth: 128, w: 200 }, { id: "tank", name: ["Top de alças", "Tank top"], cat: TEE_C, cost: 7 }),
+  upper({ ...TEE, tank: true, sh: 196, neck: 84, depth: 86, w: 222, hem: 222 }, { id: "jersey", name: ["Camisola de basquete", "Basketball jersey"], cat: TEE_C, cost: 13 }),
   upper(HOODIE, { id: "hoodie", name: ["Hoodie", "Hoodie"], cat: "hoodies", cost: 19, extras: ["drawstring"], thick: 125 }, [KANGAROO]),
-  upper({ ...HOODIE, w: 256, hem: 236, sh: 246, len: 800, sl: 480 }, { id: "hoodie-over", name: ["Hoodie oversized", "Oversized hoodie"], cat: "hoodies", cost: 23, extras: ["drawstring"], thick: 132 }, [KANGAROO]),
+  upper({ ...HOODIE, w: 300, hem: 284, sh: 266, len: 790, sl: 470 }, { id: "hoodie-over", name: ["Hoodie oversized", "Oversized hoodie"], cat: "hoodies", cost: 23, extras: ["drawstring"], thick: 132 }, [KANGAROO]),
   upper(HOODIE, { id: "hoodie-zip", name: ["Hoodie com fecho", "Zip hoodie"], cat: "hoodies", cost: 22, extras: ["drawstring", "zipper"], thick: 125, print: { x: 605, y: 380, w: 130, h: 130 } }, [KANGAROO, zip(240, 860)]),
   upper({ ...HOODIE, len: 640 }, { id: "hoodie-crop", name: ["Hoodie curto", "Cropped hoodie"], cat: "hoodies", cost: 20, extras: ["drawstring"], thick: 125 }),
   upper(SWEAT, { id: "sweat", name: ["Sweatshirt", "Sweatshirt"], cat: "sweats", cost: 17, thick: 118 }),
   upper({ ...SWEAT, neck: 92, depth: 20 }, { id: "sweat-quarter", name: ["Sweat meio-fecho", "Quarter-zip"], cat: "sweats", cost: 21, thick: 118, extras: ["zipper"], print: { x: 500, y: 480, w: 290, h: 280 } }, [zip(170, 350)]),
-  upper({ ...SWEAT, w: 250, hem: 236, sh: 240, sl: 480 }, { id: "sweat-over", name: ["Sweatshirt oversized", "Oversized sweatshirt"], cat: "sweats", cost: 20, thick: 124 }),
-  legs({ waist: 142, hip: 212, out: 252, inn: 24, len: 690 }, { id: "shorts", name: ["Calções", "Shorts"], cat: "shorts", cost: 14 }),
-  legs({ waist: 140, hip: 214, out: 244, inn: 30, len: 780 }, { id: "shorts-long", name: ["Calções de basquete", "Basketball shorts"], cat: "shorts", cost: 15 }),
-  legs({ waist: 128, hip: 184, out: 170, inn: 76, len: 940, gather: true }, { id: "joggers", name: ["Calças de treino", "Joggers"], cat: "pants", cost: 20 }),
-  legs({ waist: 132, hip: 196, out: 232, inn: 40, len: 950 }, { id: "pants-wide", name: ["Calças largas", "Wide-leg pants"], cat: "pants", cost: 24 }),
-  legs({ waist: 130, hip: 196, out: 212, inn: 52, len: 950 }, { id: "cargo", name: ["Calças cargo", "Cargo pants"], cat: "pants", cost: 28 }, [{ d: "M276 540H372V660H276ZM628 540H724V660H628Z", kind: "patch" }, { d: "M270 562H378M622 562H730", kind: "stitch" }]),
+  upper({ ...SWEAT, w: 296, hem: 282, sh: 262, sl: 470 }, { id: "sweat-over", name: ["Sweatshirt oversized", "Oversized sweatshirt"], cat: "sweats", cost: 20, thick: 124 }),
+  legs({ waist: 172, hip: 212, out: 252, inn: 24, len: 630 }, { id: "shorts", name: ["Calções", "Shorts"], cat: "shorts", cost: 14 }),
+  legs({ waist: 170, hip: 214, out: 244, inn: 30, len: 780 }, { id: "shorts-long", name: ["Calções de basquete", "Basketball shorts"], cat: "shorts", cost: 15 }),
+  legs({ waist: 156, hip: 184, out: 170, inn: 76, len: 940, gather: true }, { id: "joggers", name: ["Calças de treino", "Joggers"], cat: "pants", cost: 20 }),
+  legs({ waist: 162, hip: 196, out: 232, inn: 40, len: 950 }, { id: "pants-wide", name: ["Calças largas", "Wide-leg pants"], cat: "pants", cost: 24 }),
+  legs({ waist: 160, hip: 196, out: 212, inn: 52, len: 950 }, { id: "cargo", name: ["Calças cargo", "Cargo pants"], cat: "pants", cost: 28 }, [{ d: "M276 540H372V660H276ZM628 540H724V660H628Z", kind: "patch" }, { d: "M270 562H378M622 562H730", kind: "stitch" }]),
   upper({ ...TEE, neck: 84, depth: 62 }, { id: "polo", name: ["Polo", "Polo shirt"], cat: "shirts", cost: 14, extras: ["buttons"], print: { x: 600, y: 370, w: 100, h: 100 } }, [{ d: "M478 214H522V370H478Z", kind: "patch" }, COLLAR]),
-  upper({ ...OVER, len: 800, neck: 88, depth: 96, vee: true }, { id: "camp", name: ["Camisa de manga curta", "Camp shirt"], cat: "shirts", cost: 19, extras: ["buttons"], print: { x: 610, y: 400, w: 120, h: 120 } }, [{ d: "M500 246V830", kind: "stitch", w: 22 }, { d: "M404 138L500 246L440 316L366 172ZM596 138L500 246L560 316L634 172Z", kind: "patch" }]),
+  upper({ ...OVER, len: 800, neck: 88, depth: 96, vee: true }, { id: "camp", name: ["Camisa de manga curta", "Camp shirt"], cat: "shirts", cost: 19, extras: ["buttons"], print: { x: 610, y: 400, w: 120, h: 120 } }, [{ d: "M500 246V830", kind: "stitch", w: 22 }, { d: "M404 138L500 246L440 316L366 172ZM596 138L500 246L560 316L634 172Z", kind: "patch", flat: true }]),
   upper({ ...SWEAT, len: 770, neck: 88, depth: 30 }, { id: "bomber", name: ["Casaco bomber", "Bomber jacket"], cat: "jackets", cost: 36, extras: ["zipper"], thick: 130, print: { x: 600, y: 370, w: 120, h: 120 } }, [zip(180, 800), WELT]),
   upper({ ...SWEAT, len: 770, neck: 88, depth: 34 }, { id: "varsity", name: ["Casaco varsity", "Varsity jacket"], cat: "jackets", cost: 42, extras: ["buttons"], thick: 130, print: { x: 600, y: 370, w: 120, h: 120 } }, [{ d: "M500 184V790", w: 20, kind: "stitch" }, WELT]),
-  upper({ ...TEE, w: 178, hem: 268, len: 950, sh: 166, sl: 110, cuff: 118, flare: true }, { id: "dress-tee", name: ["Vestido t-shirt", "T-shirt dress"], cat: "dresses", cost: 18 }),
-  upper({ ...TEE, tank: true, w: 168, hem: 230, len: 940, sh: 118, neck: 86, depth: 110, flare: true }, { id: "dress-tank", name: ["Vestido de alças", "Tank dress"], cat: "dresses", cost: 17 }),
+  upper({ ...TEE, w: 178, hem: 268, len: 950, sh: 166, ang: 44, sl: 142, cuff: 104, flare: true }, { id: "dress-tee", name: ["Vestido t-shirt", "T-shirt dress"], cat: "dresses", cost: 18 }),
+  upper({ ...TEE, tank: true, w: 168, hem: 230, len: 940, sh: 126, neck: 76, depth: 118, flare: true }, { id: "dress-tank", name: ["Vestido de alças", "Tank dress"], cat: "dresses", cost: 17 }),
   {
     id: "cap", name: ["Boné", "Cap"], cat: "hats", cost: 11, sizes: ONE, thick: 250, folds: 0, extras: ["brim"],
-    body: ["M250 640C240 380 340 240 500 236C660 240 760 380 750 640V760H250Z"],
-    front: { add: ["M250 640C240 380 340 240 500 236C660 240 760 380 750 640Q500 700 250 640Z"] },
-    back: { add: ["M250 640C240 380 340 240 500 236C660 240 760 380 750 640Q500 700 250 640Z"], cut: ["M420 700C420 560 460 530 500 530C540 530 580 560 580 700Z"] },
-    seamsFront: [{ d: "M500 236V680", kind: "seam" }, { d: "M500 236C420 320 350 480 338 664M500 236C580 320 650 480 662 664" }], seamsBack: [{ d: "M500 236V530" }, { d: "M420 700C420 560 460 530 500 530C540 530 580 560 580 700", kind: "stitch", w: 26 }],
-    print: { x: 500, y: 480, w: 210, h: 150 },
+    body: ["M250 640C240 470 340 334 500 330C660 334 760 470 750 640V760H250Z"],
+    front: { add: ["M250 640C240 470 340 334 500 330C660 334 760 470 750 640Q500 700 250 640Z"] },
+    back: { add: ["M250 640C240 470 340 334 500 330C660 334 760 470 750 640Q500 700 250 640Z"], cut: ["M420 700C420 580 460 556 500 556C540 556 580 580 580 700Z"] },
+    seamsFront: [{ d: "M500 330V680", kind: "seam" }, { d: "M500 330C420 400 350 520 338 664M500 330C580 400 650 520 662 664" }], seamsBack: [{ d: "M500 330V556" }, { d: "M406 700C406 570 452 541 500 541C548 541 594 570 594 700", kind: "stitch", w: 26 }],
+    print: { x: 500, y: 520, w: 200, h: 130 },
   },
   {
     id: "beanie", name: ["Gorro", "Beanie"], cat: "hats", cost: 9, sizes: ONE, thick: 210, folds: 0.4, extras: [],
@@ -192,7 +201,7 @@ export const GARMENTS: Garment[] = [
   },
   {
     id: "bucket", name: ["Chapéu bucket", "Bucket hat"], cat: "hats", cost: 12, sizes: ONE, thick: 230, folds: 0.2, extras: [],
-    body: ["M340 290Q500 262 660 290L700 520L810 690V800H190V690L300 520Z"],
+    body: ["M340 290V200H660V290L700 520L810 690V800H190V690L300 520Z"],
     front: { add: ["M340 290Q500 262 660 290L700 520L810 690Q500 770 190 690L300 520Z"] }, back: { add: ["M340 290Q500 262 660 290L700 520L810 690Q500 770 190 690L300 520Z"] },
     seamsFront: [{ d: "M296 522Q500 562 704 522" }, { d: "M262 580Q500 632 738 580M228 636Q500 700 772 636", kind: "stitch" }], seamsBack: [{ d: "M296 522Q500 562 704 522" }, { d: "M262 580Q500 632 738 580M228 636Q500 700 772 636", kind: "stitch" }],
     print: { x: 500, y: 420, w: 190, h: 130 },

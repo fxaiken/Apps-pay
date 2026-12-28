@@ -228,14 +228,14 @@ function drawSeam(c: CanvasRenderingContext2D, s: Seam, dark: boolean, bump: boo
   switch (s.kind ?? "seam") {
     case "seam":
       c.strokeStyle = shade(0.1); c.lineWidth = (s.w ?? 2) + 6; c.stroke(p);
-      c.strokeStyle = shade(0.42); c.lineWidth = s.w ?? 2; c.stroke(p); break;
+      c.strokeStyle = shade(bump ? 0.42 : 0.24); c.lineWidth = s.w ?? 2; c.stroke(p); break;
     case "stitch":
       if (s.w) { c.strokeStyle = shade(0.05); c.lineWidth = s.w; c.stroke(p); }
       c.setLineDash([5, 3.4]); c.lineCap = "butt"; c.strokeStyle = ink(0.4); c.lineWidth = 1.5; c.stroke(p);
       c.translate(0, -5); c.stroke(p); break;
     case "patch":
       c.fillStyle = bump ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.03)"; c.fill(p);
-      c.strokeStyle = shade(0.12); c.lineWidth = 8; c.stroke(p); c.strokeStyle = shade(0.5); c.lineWidth = 1.8; c.stroke(p);
+      c.strokeStyle = shade(0.12); c.lineWidth = 8; c.stroke(p); c.strokeStyle = shade(bump ? 0.5 : 0.28); c.lineWidth = 1.8; c.stroke(p);
       c.save(); c.clip(p); c.setLineDash([5, 3.4]); c.strokeStyle = ink(0.45); c.lineWidth = 13; c.lineCap = "butt";
       c.globalAlpha = 0.18; c.stroke(p); c.restore(); break;
     case "fill": c.fillStyle = shade(0.3); c.fill(p); break;
@@ -245,7 +245,7 @@ function drawSeam(c: CanvasRenderingContext2D, s: Seam, dark: boolean, bump: boo
       c.setLineDash([3, 3]); c.strokeStyle = bump ? "#fff" : "#c9ccd1"; c.lineWidth = (s.w ?? 14) * 0.6; c.stroke(p); break;
     case "rib": {
       const tile = make(12, 12), x = tile.getContext("2d")!;
-      x.fillStyle = shade(0.05); x.fillRect(0, 0, 12, 12); x.fillStyle = shade(0.2); x.fillRect(0, 0, 4, 12);
+      x.fillStyle = shade(0.05); x.fillRect(0, 0, 12, 12); x.fillStyle = shade(bump ? 0.3 : 0.09); x.fillRect(0, 0, 4, 12);
       const pat = c.createPattern(tile, "repeat")!;
       pat.setTransform(new DOMMatrix().scale(0.62));
       if (s.w) { c.lineCap = "butt"; c.strokeStyle = pat; c.lineWidth = s.w; c.stroke(p); c.strokeStyle = shade(0.4); c.lineWidth = s.w + 3; c.globalCompositeOperation = "destination-over"; }
@@ -271,7 +271,7 @@ function weaveTile() {
 }
 
 /** Tecido + costuras + estampa: a textura que veste o modelo 3D e a vista plana. */
-export function paintSide(c: CanvasRenderingContext2D, g: Garment, d: Design, side: Side, overlay?: (c: CanvasRenderingContext2D) => void): boolean {
+export function paintSide(c: CanvasRenderingContext2D, g: Garment, d: Design, side: Side, overlay?: (c: CanvasRenderingContext2D) => void, flat = false): boolean {
   const S = c.canvas.width, k = S / 1000;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
@@ -281,7 +281,7 @@ export function paintSide(c: CanvasRenderingContext2D, g: Garment, d: Design, si
   const pat = c.createPattern(weaveTile(), "repeat")!; c.fillStyle = pat; c.fillRect(0, 0, S, S); c.restore();
   c.setTransform(k, 0, 0, k, 0, 0);
   const dark = luma(d.color) < 0.4;
-  for (const s of side === "front" ? g.seamsFront : g.seamsBack) drawSeam(c, s, dark, false);
+  for (const s of side === "front" ? g.seamsFront : g.seamsBack) if (flat || !s.flat) drawSeam(c, s, dark, false);
   const ok = drawLayers(c, d.layers, side, k);
   overlay?.(c);
   return ok;
@@ -293,7 +293,7 @@ export function paintBump(c: CanvasRenderingContext2D, g: Garment, d: Design, si
   c.fillStyle = "#8a8a8a"; c.fillRect(0, 0, S, S);
   c.globalAlpha = Math.min(0.5, 0.16 * fabricById(d.fabric).weave); c.fillStyle = c.createPattern(weaveTile(), "repeat")!; c.fillRect(0, 0, S, S); c.globalAlpha = 1;
   c.setTransform(k, 0, 0, k, 0, 0);
-  for (const s of side === "front" ? g.seamsFront : g.seamsBack) drawSeam(c, s, false, true);
+  for (const s of side === "front" ? g.seamsFront : g.seamsBack) if (!s.flat) drawSeam(c, s, false, true);
   for (const l of d.layers) {
     if (l.hidden || l.side !== side || (l.effect !== "embroidery" && l.effect !== "puff")) continue;
     const r = rasterize(l, k); if (!r) continue;

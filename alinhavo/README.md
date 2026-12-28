@@ -4,7 +4,8 @@ App Android para desenhar roupa em 3D, fotografar as peças, criar uma marca e g
 
 ## O que está onde
 
-- `web/`: a app (React + three.js). As peças 3D, os modelos e as formas são gerados por código, sem ficheiros de terceiros.
+- `web/`: a app (React + three.js). As peças 3D, os modelos e as formas são originais, sem ficheiros de terceiros.
+- `models/`: faz as peças 3D. Cada molde de `web/src/garments.ts` é cosido, vestido num manequim e largado à gravidade; o resultado vai para `web/public/models/*.bin`. Se mudares um molde, corre `models/bake.sh <id>` (sem id refaz as 34, cerca de 2 minutos) e depois `npm run thumbs`.
 - `android/`: a aplicação Android que leva a app dentro do APK e trata de guardar, partilhar e receber ficheiros.
 
 ## Compilar

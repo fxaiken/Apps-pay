@@ -9,7 +9,6 @@ const toData = (b: Blob) => new Promise<string>((r) => { const f = new FileReade
 Object.assign(window, {
   templates: TEMPLATES.map((m) => ({ id: m.id, d: fromTemplate(m) })),
   ids: GARMENTS.map((g) => g.id),
-  shoot: async (d: Design, yaw: number, size: number) => toData(await snapshot(d, { w: size, h: size, yaw, zoom: 1.02 })),
+  shoot: async (d: Design, yaw: number, size: number, pitch = 0) => toData(await snapshot(d, { w: size, h: size, yaw, pitch, zoom: 1.02 })),
 });
 document.title = "ready";
-Object.assign(window, { shootAt: async (d: Design, yaw: number, pitch: number) => toData(await snapshot(d, { w: 330, h: 330, yaw, pitch })) });

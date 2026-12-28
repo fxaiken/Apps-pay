@@ -1,11 +1,23 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { paintBump, paintSide, whenReady } from "./compose";
-import { buildGarment, type Built, type Side } from "./geometry";
+import { loadGarment, type Built, type Side } from "./geometry";
 import { fabricById, garmentById } from "./garments";
 import type { Design } from "./types";
 
 const canvas2d = (s: number) => { const c = document.createElement("canvas"); c.width = c.height = s; return c.getContext("2d", { alpha: false })!; };
+
+let ribTex: THREE.CanvasTexture | null = null;
+/** Canelado das golas e punhos: riscas ao longo da tira. */
+function ribs() {
+  if (ribTex) return ribTex;
+  const c = canvas2d(256), g = c.createLinearGradient(0, 0, 32, 0);
+  for (let i = 0; i <= 8; i++) { const v = Math.round(255 * (0.5 - 0.5 * Math.cos((i / 8) * 2 * Math.PI))); g.addColorStop(i / 8, `rgb(${v},${v},${v})`); }
+  c.fillStyle = g;
+  for (let x = 0; x < 256; x += 32) { c.setTransform(1, 0, 0, 1, x, 0); c.fillRect(0, 0, 32, 256); }
+  ribTex = new THREE.CanvasTexture(c.canvas); ribTex.wrapS = ribTex.wrapT = THREE.RepeatWrapping; ribTex.repeat.set(4, 1);
+  return ribTex;
+}
 
 /** Uma peça vestida com o seu desenho. */
 export class GarmentObject {
@@ -13,21 +25,20 @@ export class GarmentObject {
   meshes: Record<Side, THREE.Mesh>;
   private tex: Record<Side, { c: CanvasRenderingContext2D; t: THREE.CanvasTexture; b: CanvasRenderingContext2D; bt: THREE.CanvasTexture; m: THREE.MeshStandardMaterial }>;
   private inner = new THREE.MeshStandardMaterial({ side: THREE.BackSide, roughness: 1 });
-  private base = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95 });
-  private trim = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  private base = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true });
+  private rib = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, vertexColors: true, bumpMap: ribs(), bumpScale: 5 });
+  private trim = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
   private metal = new THREE.MeshStandardMaterial({ color: "#c4c7cc", metalness: 0.95, roughness: 0.28 });
-  built: Built;
   /** Distância a que a peça enche o enquadramento. */
   fit: { w: number; h: number; d: number };
   private lookKey: Record<Side, string> = { front: "", back: "" };
   private bumpKey: Record<Side, string> = { front: "", back: "" };
 
-  constructor(public garment: string, size = 2048, aniso = 8) {
-    this.built = buildGarment(garmentById(garment));
+  constructor(public garment: string, public built: Built, size = 2048, aniso = 8) {
     const mk = () => {
       const c = canvas2d(size), t = new THREE.CanvasTexture(c.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
       const b = canvas2d(1024), bt = new THREE.CanvasTexture(b.canvas); bt.anisotropy = 4;
-      return { c, t, b, bt, m: new THREE.MeshStandardMaterial({ map: t, bumpMap: bt, bumpScale: 1.6, roughness: 0.92 }) };
+      return { c, t, b, bt, m: new THREE.MeshStandardMaterial({ map: t, bumpMap: bt, bumpScale: 1.6, roughness: 0.92, vertexColors: true }) };
     };
     this.tex = { front: mk(), back: mk() };
     const mesh = (s: Side) => {
@@ -55,10 +66,11 @@ export class GarmentObject {
       if (key !== this.bumpKey[s]) { paintBump(x.b, g, d, s); x.bt.needsUpdate = true; this.bumpKey[s] = key; }
     }
     this.base.color.set(d.color); this.base.roughness = fab.rough;
-    this.inner.color.set(d.color).multiplyScalar(0.62);
+    this.rib.color.set(d.color);
+    this.inner.color.set(d.color).multiplyScalar(0.3);
     this.trim.color.set(d.color).lerp(new THREE.Color("#ffffff"), 0.14);
   }
-  dispose() { for (const s of ["front", "back"] as const) { const x = this.tex[s]; x.t.dispose(); x.bt.dispose(); x.m.dispose(); x.c.canvas.width = x.b.canvas.width = 1; } this.inner.dispose(); this.base.dispose(); this.trim.dispose(); this.metal.dispose(); }
+  dispose() { for (const s of ["front", "back"] as const) { const x = this.tex[s]; x.t.dispose(); x.bt.dispose(); x.m.dispose(); x.c.canvas.width = x.b.canvas.width = 1; } this.inner.dispose(); this.base.dispose(); this.rib.dispose(); this.trim.dispose(); this.metal.dispose(); }
 }
 
 let env: THREE.Texture | null = null;
@@ -69,8 +81,8 @@ export function setupScene(r: THREE.WebGLRenderer) {
   const scene = new THREE.Scene();
   let e = envFor === r ? env : null;
   if (!e) { const p = new THREE.PMREMGenerator(r); e = p.fromScene(new RoomEnvironment(), 0.06).texture; p.dispose(); if (!env) { env = e; envFor = r; } }
-  scene.environment = e; scene.environmentIntensity = 0.34;
-  const key = new THREE.DirectionalLight("#ffffff", 1.55); key.position.set(-3.6, 3.8, 3.4); key.castShadow = true;
+  scene.environment = e; scene.environmentIntensity = 0.37;
+  const key = new THREE.DirectionalLight("#ffffff", 1.32); key.position.set(-3.2, 4.4, 4.2); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0012; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 });
   const rim = new THREE.DirectionalLight("#dfe8ff", 1.1); rim.position.set(3.5, 1.5, -3);
@@ -94,8 +106,8 @@ export type Shot = { w: number; h: number; yaw?: number; pitch?: number; zoom?: 
 
 /** Prepara um desenho para vários fotogramas (fotos ou vídeo). O resultado tem fundo transparente. */
 export async function stage(d: Design) {
-  await whenReady(d.layers);
-  const s = offscreen(), obj = new GarmentObject(d.garment);
+  const [built] = await Promise.all([loadGarment(d.garment), whenReady(d.layers)]);
+  const s = offscreen(), obj = new GarmentObject(d.garment, built);
   obj.paint(d);
   const pivot = new THREE.Group(); pivot.add(obj.group); s.scene.add(pivot);
   return {

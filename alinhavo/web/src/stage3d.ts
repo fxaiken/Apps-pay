@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { hitLayer, layerSize, onRepaint, paintSide } from "./compose";
-import type { Side } from "./geometry";
+import { loadGarment, type Side } from "./geometry";
 import { garmentById } from "./garments";
 import type { Design, Layer } from "./types";
 import { GarmentObject, setupScene } from "./viewer";
@@ -11,7 +11,7 @@ type Hit = { side: Side; x: number; y: number };
 /** Palco do editor: a mesma interação em 3D e em plano. */
 export class Stage {
   private r: THREE.WebGLRenderer; private scene: THREE.Scene; private lights: THREE.Group; private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
-  private pivot = new THREE.Group(); private obj: GarmentObject | null = null; private ctx2: CanvasRenderingContext2D; private tex2 = document.createElement("canvas").getContext("2d")!;
+  private pivot = new THREE.Group(); private obj: GarmentObject | null = null; private want = ""; private ctx2: CanvasRenderingContext2D; private tex2 = document.createElement("canvas").getContext("2d")!;
   private yaw = -0.35; private pitch = 0.04; private zoom = 1; private goal: { yaw: number; pitch: number } | null = { yaw: 0, pitch: 0.04 }; private vel = 0;
   private raf = 0; private dirty = true; private dead = false; private ro: ResizeObserver;
   private ptr = new Map<number, { x: number; y: number }>(); private grab: { id: string; dx: number; dy: number; side: Side } | null = null;
@@ -35,10 +35,15 @@ export class Stage {
     this.obj?.dispose(); this.r.dispose();
   }
   set(d: Design, selected: string, side: Side, flat: boolean) {
-    if (this.obj?.garment !== d.garment) {
-      if (this.obj) { this.pivot.remove(this.obj.group); this.obj.dispose(); }
-      const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-      this.obj = new GarmentObject(d.garment, mem >= 4 ? 2048 : 1024, Math.min(8, this.r.capabilities.getMaxAnisotropy())); this.pivot.add(this.obj.group);
+    if (this.want !== d.garment) {
+      const id = (this.want = d.garment);
+      loadGarment(id).then((built) => {
+        // entretanto pode ter sido escolhida outra peça, ou o editor fechado
+        if (this.dead || this.want !== id) return;
+        if (this.obj) { this.pivot.remove(this.obj.group); this.obj.dispose(); }
+        const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+        this.obj = new GarmentObject(id, built, mem >= 4 ? 2048 : 1024, Math.min(8, this.r.capabilities.getMaxAnisotropy())); this.pivot.add(this.obj.group); this.touch();
+      }).catch((e: unknown) => { if (this.want === id) this.want = ""; console.error(e); });
     }
     if (side !== this.side) this.face(side);
     this.design = d; this.selected = selected; this.side = side; this.flat = flat; this.touch();
@@ -64,20 +69,23 @@ export class Stage {
       const e = 0.16; this.yaw += (this.goal.yaw - this.yaw) * e; this.pitch += (this.goal.pitch - this.pitch) * e;
       if (Math.abs(this.goal.yaw - this.yaw) < 0.002) { this.yaw = this.goal.yaw; this.goal = null; } this.dirty = true;
     } else if (Math.abs(this.vel) > 0.0008 && !this.ptr.size) { this.yaw += this.vel; this.vel *= 0.93; this.dirty = true; }
-    if (!this.dirty || !this.obj || !this.design) return;
+    if (!this.dirty || !this.design || (!this.flat && this.obj?.garment !== this.design.garment)) return;
     this.dirty = false; void now;
     const key = [this.selected, this.guide.x, this.guide.y].join();
     if (this.flat) {
       const g = garmentById(this.design.garment), c = this.ctx2, v = this.flatView(), clip = this.side === "front" ? g.front : g.back;
-      paintSide(this.tex2, g, this.design, this.side, this.overlay);
+      paintSide(this.tex2, g, this.design, this.side, this.overlay, true);
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.setTransform(v.k, 0, 0, v.k, v.x, v.y);
       c.save(); const p = new Path2D(); for (const d of clip.add) p.addPath(new Path2D(d)); c.shadowColor = "rgba(20,25,40,.28)"; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = this.design.color; c.fill(p); c.restore();
       c.save(); c.clip(p); c.drawImage(this.tex2.canvas, 0, 0, 1000, 1000); for (const d of clip.cut ?? []) { c.fillStyle = "rgba(0,0,0,.42)"; c.fill(new Path2D(d)); } c.restore();
       return;
     }
+    if (!this.obj) return;
     this.obj.paint(this.design, { side: this.side, key, draw: this.overlay });
     this.pivot.rotation.set(this.pitch, this.yaw, 0, "XYZ");
-    const f = this.obj.fit, need = Math.max(f.h, f.w / this.cam.aspect) * 1.12;
+    // a barra do topo flutua sobre o palco: a peça ocupa só o espaço abaixo dela
+    const f = this.obj.fit, H = this.el.clientHeight || 1, bar = Math.min(64, H * 0.16), need = Math.max(f.h * (H / (H - bar)), f.w / this.cam.aspect) * 1.12;
+    this.pivot.position.y = (-need * bar) / 2 / H;
     this.cam.position.z = need / (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.zoom + f.d; this.cam.updateProjectionMatrix(); this.lights.position.set(0, 0, 0);
     this.r.render(this.scene, this.cam);
   };

@@ -15,14 +15,14 @@ const open = async () => {
 };
 const pages = [await open(), await open(), await open()];
 const jobs = [
-  ...(await pages[0].evaluate(() => window.ids)).map((g) => ["blanks", g, { garment: g, color: "#f4f4f2", fabric: "cotton", layers: [] }, 440]),
+  ...(await pages[0].evaluate(() => window.blanks)).map((d) => ["blanks", d.garment, d, 440]),
   ...(await pages[0].evaluate(() => window.templates)).map((m) => ["templates", m.id, m.d, 640]),
 ];
 for (const d of ["blanks", "templates"]) mkdirSync(`public/${d}`, { recursive: true });
 await Promise.all(pages.map(async (p) => {
   for (let j; (j = jobs.shift()); ) {
     const [dir, id, d, size] = j;
-    const u = await p.evaluate(([x, yaw, s]) => window.shoot(x, yaw, s), [d, d.garment === "cap" ? -0.45 : 0, size]);
+    const u = await p.evaluate(([x, yaw, s]) => window.shoot(x, yaw, s), [d, ["cap", "trucker"].includes(d.garment) ? -0.45 : 0, size]);
     writeFileSync(`public/${dir}/${id}.webp`, Buffer.from(u.split(",")[1], "base64"));
   }
 }));

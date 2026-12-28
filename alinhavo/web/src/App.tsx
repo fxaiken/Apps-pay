@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { BrandForm, BrandScreen, newProduct, ProductForm } from "./Brand";
 import { Editor, TemplateGrid } from "./Editor";
 import { Gallery, ProjectSheet } from "./Gallery";
-import { CATEGORIES, garmentById, garmentName, GARMENTS, type Category } from "./garments";
+import { blank, CATEGORIES, garmentById, garmentName, GARMENTS, type Category } from "./garments";
 import { getLang, t } from "./i18n";
 import { saveFile, takeShared } from "./native";
 import { Orders, SampleSheet } from "./Orders";
@@ -61,7 +61,7 @@ export function App() {
 function Create({ onStart, onSettings, projects, onOpen }: { onStart: (d: Design, name?: string) => void; onSettings: () => void; projects: Project[]; onOpen: (p: Project) => void }) {
   const [cat, setCat] = useState<Category | null>(null), [view, setView] = useState<"blanks" | "templates">("blanks");
   const from = (id: string) => money(estimateCost({ garment: id, color: "#f4f4f2", fabric: "cotton", layers: [] }));
-  if (cat) { const c = CATEGORIES.find((x) => x.id === cat)!; return <Page title={t(...c.name)} onBack={() => setCat(null)}><div className="blank-grid">{GARMENTS.filter((g) => g.cat === cat).map((g) => <button key={g.id} onClick={() => onStart({ garment: g.id, color: "#f4f4f2", fabric: "cotton", layers: [] })}><img src={`./blanks/${g.id}.webp`} alt="" /><b>{t(...g.name)}</b><small>{t("custo cerca de", "costs about")} {from(g.id)}</small></button>)}</div></Page>; }
+  if (cat) { const c = CATEGORIES.find((x) => x.id === cat)!; return <Page title={t(...c.name)} onBack={() => setCat(null)}><div className="blank-grid">{GARMENTS.filter((g) => g.cat === cat).map((g) => <button key={g.id} onClick={() => onStart(blank(g))}><img src={`./blanks/${g.id}.webp`} alt="" /><b>{t(...g.name)}</b><small>{t("custo cerca de", "costs about")} {from(g.id)}</small></button>)}</div></Page>; }
   return (
     <section className="page">
       <header className="top"><b className="wordmark">alinhavo</b><button className="icon" aria-label={t("Definições", "Settings")} onClick={onSettings}><Cog /></button></header>

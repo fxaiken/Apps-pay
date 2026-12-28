@@ -34,9 +34,9 @@ async function design() {
   await p.btn("Letra").click(); await p.locator(".fonts button").nth(5).click();
   await p.btn("Efeitos").click(); await p.btn("Bordado").click(); await p.waitForTimeout(700); await p.shot("4-bordado");
   await p.btn("Tamanho").click();
-  const tape = await p.locator(".tape").boundingBox();
+  const was = (await p.db("projects"))[0].layers[0].scale, tape = await p.locator(".tape").boundingBox();
   await p.mouse.move(tape.x + 150, tape.y + 20); await p.mouse.down(); await p.mouse.move(tape.x + 60, tape.y + 20, { steps: 6 }); await p.mouse.up();
-  let l = (await p.db("projects"))[0].layers[0]; const s0 = l.scale; assert.ok(s0 > 0.9, `escala ${s0}`);
+  let l = (await p.db("projects"))[0].layers[0]; const s0 = l.scale; assert.ok(s0 > was + 0.05, `escala ${was} -> ${s0}`);
   // arrastar a camada em cima do 3D
   const y0 = l.y, st = await p.locator(".stage").boundingBox();
   const cx = st.x + st.width / 2, cy = st.y + st.height * 0.52; await p.waitForTimeout(700);
@@ -46,6 +46,9 @@ async function design() {
   await p.locator(".ed-flip").getByRole("button", { name: "Costas" }).click(); await p.btn("Adicionar").click(); await p.btn("Formas").click(); await p.shot("5-formas"); await p.btn("flame").click(); await p.waitForTimeout(1200);
   await p.btn("Efeitos").click(); await p.btn("Meio-tom").click(); await p.waitForTimeout(500); await p.shot("6-costas");
   await p.btn("Favorito").click(); await p.btn("3D").click(); await p.waitForTimeout(500); await p.shot("7-plano");
+  // arrastar na vista plana: a camada segue o dedo
+  const f0 = (await p.db("projects"))[0].layers[1]; await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx - 30, cy + 30, { steps: 6 }); await p.mouse.up();
+  const f1 = (await p.db("projects"))[0].layers[1]; assert.ok(f1.x < f0.x - 15 && f1.y > f0.y + 15, `arrastar plano: ${f0.x},${f0.y} -> ${f1.x},${f1.y}`);
   await p.btn("Posição").click(); await p.btn("Nuca").click(); assert.equal((await p.db("projects"))[0].layers[1].y, 235);
   await p.btn("3D").click(); await p.evaluate(() => alinhavoBack()); // botão voltar: larga a seleção
   await p.btn("Adicionar").waitFor();

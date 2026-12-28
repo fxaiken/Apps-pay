@@ -64,7 +64,7 @@ export function Editor({ project, onDone, onSettings }: { project: Project; onDo
   const [hist, setHist] = useState<{ list: Design[]; i: number }>({ list: [design], i: 0 });
   const [sel, setSel] = useState(""), [side, setSide] = useState<Side>("front"), [flat, setFlat] = useState(false), [panel, setPanel] = useState<Panel>(project.layers.length ? "" : "add"), [tool, setTool] = useState<Tool>("size"), [saving, setSaving] = useState(false), [name, setName] = useState(project.name);
   const favs = useStore((s) => s.favourites);
-  const live = useRef(design), wrap = useRef<HTMLDivElement>(null), gl = useRef<HTMLCanvasElement>(null), c2 = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), created = useRef(project.created);
+  const live = useRef(design), wrap = useRef<HTMLDivElement>(null), gl = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), created = useRef(project.created);
   const layer = design.layers.find((l) => l.id === sel);
 
   const change = useCallback((d: Design) => { live.current = d; setDesign(d); }, []);
@@ -76,7 +76,7 @@ export function Editor({ project, onDone, onSettings }: { project: Project; onDo
 
   useEffect(() => {
     let s: Stage;
-    try { s = new Stage(wrap.current!, gl.current!, c2.current!, { select: (id) => { setSel(id); if (id) setPanel(""); }, move: patch, commit, side: setSide }); }
+    try { s = new Stage(wrap.current!, gl.current!, { select: (id) => { setSel(id); if (id) setPanel(""); }, move: patch, commit, side: setSide }); }
     catch { toast(t("Este telemóvel não conseguiu abrir o editor 3D. Fecha outras apps e tenta de novo.", "This phone could not start the 3D editor. Close other apps and try again.")); return; }
     stage.current = s; return () => { stage.current = null; s.destroy(); };
   }, [patch, commit]);
@@ -120,7 +120,7 @@ export function Editor({ project, onDone, onSettings }: { project: Project; onDo
 
   return (
     <section className="editor">
-      <div className="stage" ref={wrap}><canvas ref={gl} className={flat ? "off" : ""} /><canvas ref={c2} className={flat ? "" : "off"} /></div>
+      <div className="stage" ref={wrap}><canvas ref={gl} /></div>
       <div className="ed-top">
         <button className="round" aria-label={t("Desfazer", "Undo")} disabled={!hist.i} onClick={() => step(-1)}><Undo2 /></button>
         <button className="round" aria-label={t("Refazer", "Redo")} disabled={hist.i >= hist.list.length - 1} onClick={() => step(1)}><Redo2 /></button>

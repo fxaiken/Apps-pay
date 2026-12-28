@@ -1,5 +1,5 @@
 import { fontCss, fontReady, loadFont } from "./fonts";
-import { fabricById, type Garment, type Seam } from "./garments";
+import { fabricById } from "./garments";
 import type { Side } from "./geometry";
 import { SHAPES } from "./shapes";
 import { cachedImage } from "./store";
@@ -218,43 +218,6 @@ export function whenReady(layers: Layer[]): Promise<void> {
   return Promise.all(layers.filter((l) => !l.hidden).map((l) => l.type === "text" ? loadFont(l.font, l.text) : l.type === "image" ? new Promise<void>((r) => { if (cachedImage(l.asset, () => r())) r(); setTimeout(r, 8000); }) : undefined)).then(() => undefined);
 }
 
-const luma = (hex: string) => (parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11) / 255;
-
-function drawSeam(c: CanvasRenderingContext2D, s: Seam, dark: boolean, bump: boolean) {
-  const p = new Path2D(s.d), ink = (a: number) => (bump ? `rgba(0,0,0,${a * 1.6})` : dark ? `rgba(255,255,255,${a * 0.42})` : `rgba(20,22,30,${a})`);
-  const shade = (a: number) => (bump ? `rgba(0,0,0,${a * 1.6})` : `rgba(0,0,0,${dark ? a * 1.6 : a})`);
-  c.save();
-  c.lineCap = "round"; c.lineJoin = "round";
-  switch (s.kind ?? "seam") {
-    case "seam":
-      c.strokeStyle = shade(0.1); c.lineWidth = (s.w ?? 2) + 6; c.stroke(p);
-      c.strokeStyle = shade(bump ? 0.42 : 0.24); c.lineWidth = s.w ?? 2; c.stroke(p); break;
-    case "stitch":
-      if (s.w) { c.strokeStyle = shade(0.05); c.lineWidth = s.w; c.stroke(p); }
-      c.setLineDash([5, 3.4]); c.lineCap = "butt"; c.strokeStyle = ink(0.4); c.lineWidth = 1.5; c.stroke(p);
-      c.translate(0, -5); c.stroke(p); break;
-    case "patch":
-      c.fillStyle = bump ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.03)"; c.fill(p);
-      c.strokeStyle = shade(0.12); c.lineWidth = 8; c.stroke(p); c.strokeStyle = shade(bump ? 0.5 : 0.28); c.lineWidth = 1.8; c.stroke(p);
-      c.save(); c.clip(p); c.setLineDash([5, 3.4]); c.strokeStyle = ink(0.45); c.lineWidth = 13; c.lineCap = "butt";
-      c.globalAlpha = 0.18; c.stroke(p); c.restore(); break;
-    case "fill": c.fillStyle = shade(0.3); c.fill(p); break;
-    case "zip":
-      c.lineCap = "butt"; c.strokeStyle = shade(0.35); c.lineWidth = (s.w ?? 14) + 12; c.stroke(p);
-      c.strokeStyle = bump ? "#000" : "#2a2c30"; c.lineWidth = s.w ?? 14; c.stroke(p);
-      c.setLineDash([3, 3]); c.strokeStyle = bump ? "#fff" : "#c9ccd1"; c.lineWidth = (s.w ?? 14) * 0.6; c.stroke(p); break;
-    case "rib": {
-      const tile = make(12, 12), x = tile.getContext("2d")!;
-      x.fillStyle = shade(0.05); x.fillRect(0, 0, 12, 12); x.fillStyle = shade(bump ? 0.3 : 0.09); x.fillRect(0, 0, 4, 12);
-      const pat = c.createPattern(tile, "repeat")!;
-      pat.setTransform(new DOMMatrix().scale(0.62));
-      if (s.w) { c.lineCap = "butt"; c.strokeStyle = pat; c.lineWidth = s.w; c.stroke(p); c.strokeStyle = shade(0.4); c.lineWidth = s.w + 3; c.globalCompositeOperation = "destination-over"; }
-      else { c.fillStyle = pat; c.fill(p); } break;
-    }
-  }
-  c.restore();
-}
-
 let weave: HTMLCanvasElement | null = null;
 function weaveTile() {
   if (weave) return weave;
@@ -270,8 +233,8 @@ function weaveTile() {
   return weave;
 }
 
-/** Tecido + costuras + estampa: a textura que veste o modelo 3D e a vista plana. */
-export function paintSide(c: CanvasRenderingContext2D, g: Garment, d: Design, side: Side, overlay?: (c: CanvasRenderingContext2D) => void, flat = false): boolean {
+/** Cor do tecido e estampa: a textura projetada no modelo. */
+export function paintSide(c: CanvasRenderingContext2D, d: Design, side: Side, overlay?: (c: CanvasRenderingContext2D) => void): boolean {
   const S = c.canvas.width, k = S / 1000;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
@@ -280,27 +243,26 @@ export function paintSide(c: CanvasRenderingContext2D, g: Garment, d: Design, si
   c.save(); c.globalAlpha = 0.05 * fab.weave; c.globalCompositeOperation = "overlay";
   const pat = c.createPattern(weaveTile(), "repeat")!; c.fillStyle = pat; c.fillRect(0, 0, S, S); c.restore();
   c.setTransform(k, 0, 0, k, 0, 0);
-  const dark = luma(d.color) < 0.4;
-  for (const s of side === "front" ? g.seamsFront : g.seamsBack) if (flat || !s.flat) drawSeam(c, s, dark, false);
   const ok = drawLayers(c, d.layers, side, k);
   overlay?.(c);
   return ok;
 }
 
-export function paintBump(c: CanvasRenderingContext2D, g: Garment, d: Design, side: Side) {
+/** Altura em R; em B, onde há tinta (para estampar também nas zonas que não mudam de cor). */
+export function paintBump(c: CanvasRenderingContext2D, d: Design, side: Side) {
   const S = c.canvas.width, k = S / 1000;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-  c.fillStyle = "#8a8a8a"; c.fillRect(0, 0, S, S);
+  c.fillStyle = "#8a8a00"; c.fillRect(0, 0, S, S);
   c.globalAlpha = Math.min(0.5, 0.16 * fabricById(d.fabric).weave); c.fillStyle = c.createPattern(weaveTile(), "repeat")!; c.fillRect(0, 0, S, S); c.globalAlpha = 1;
   c.setTransform(k, 0, 0, k, 0, 0);
-  for (const s of side === "front" ? g.seamsFront : g.seamsBack) if (!s.flat) drawSeam(c, s, false, true);
   for (const l of d.layers) {
-    if (l.hidden || l.side !== side || (l.effect !== "embroidery" && l.effect !== "puff")) continue;
+    if (l.hidden || l.side !== side) continue;
     const r = rasterize(l, k); if (!r) continue;
     const { w, h } = layerSize(l);
     c.save(); c.translate(l.x, l.y); c.rotate((l.rot * Math.PI) / 180); c.scale(l.flip ? -l.scale : l.scale, l.scale);
-    if (l.effect === "puff") c.filter = "blur(2px)";
-    c.drawImage(tint(r, "#ffffff"), -w / 2 - PAD, -h / 2 - PAD, w + PAD * 2, h + PAD * 2); c.restore();
+    const put = (hex: string) => c.drawImage(tint(r, hex), -w / 2 - PAD, -h / 2 - PAD, w + PAD * 2, h + PAD * 2);
+    if (l.effect === "embroidery" || l.effect === "puff") { if (l.effect === "puff") c.filter = "blur(2px)"; put("#ffff00"); c.filter = "none"; }
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = l.opacity; put("#0000ff"); c.restore();
   }
 }
 

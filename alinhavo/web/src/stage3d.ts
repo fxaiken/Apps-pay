@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hitLayer, layerSize, onRepaint, paintSide } from "./compose";
+import { hitLayer, layerSize, onRepaint } from "./compose";
 import { loadGarment, type Side } from "./geometry";
 import { garmentById } from "./garments";
 import type { Design, Layer } from "./types";
@@ -10,19 +10,18 @@ type Hit = { side: Side; x: number; y: number };
 
 /** Palco do editor: a mesma interação em 3D e em plano. */
 export class Stage {
-  private r: THREE.WebGLRenderer; private scene: THREE.Scene; private lights: THREE.Group; private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
-  private pivot = new THREE.Group(); private obj: GarmentObject | null = null; private want = ""; private ctx2: CanvasRenderingContext2D; private tex2 = document.createElement("canvas").getContext("2d")!;
+  private r: THREE.WebGLRenderer; private scene: THREE.Scene; private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 60); private plan = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+  private pivot = new THREE.Group(); private obj: GarmentObject | null = null; private want = "";
   private yaw = -0.35; private pitch = 0.04; private zoom = 1; private goal: { yaw: number; pitch: number } | null = { yaw: 0, pitch: 0.04 }; private vel = 0;
   private raf = 0; private dirty = true; private dead = false; private ro: ResizeObserver;
   private ptr = new Map<number, { x: number; y: number }>(); private grab: { id: string; dx: number; dy: number; side: Side } | null = null;
   private pinch: { d: number; a: number; scale: number; rot: number; zoom: number } | null = null; private moved = false; private changed = false; private ray = new THREE.Raycaster(); private guide = { x: false, y: false };
   design!: Design; selected = ""; side: Side = "front"; flat = false;
 
-  constructor(private el: HTMLElement, gl: HTMLCanvasElement, private c2: HTMLCanvasElement, private on: StageEvents) {
+  constructor(private el: HTMLElement, gl: HTMLCanvasElement, private on: StageEvents) {
     this.r = new THREE.WebGLRenderer({ canvas: gl, antialias: true, alpha: true });
     this.r.setPixelRatio(Math.min(2, devicePixelRatio));
-    const s = setupScene(this.r); this.scene = s.scene; this.lights = s.lights; this.scene.add(this.pivot);
-    this.ctx2 = c2.getContext("2d")!; this.tex2.canvas.width = this.tex2.canvas.height = 1400;
+    const s = setupScene(this.r); this.scene = s.scene; this.scene.add(this.pivot);
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(el);
     el.addEventListener("pointerdown", this.down); el.addEventListener("pointermove", this.move); el.addEventListener("pointerup", this.up); el.addEventListener("pointercancel", this.up); el.addEventListener("wheel", this.wheel, { passive: false });
     onRepaint(() => this.touch());
@@ -37,7 +36,7 @@ export class Stage {
   set(d: Design, selected: string, side: Side, flat: boolean) {
     if (this.want !== d.garment) {
       const id = (this.want = d.garment);
-      loadGarment(id).then((built) => {
+      loadGarment(garmentById(id).id).then((built) => {
         // entretanto pode ter sido escolhida outra peça, ou o editor fechado
         if (this.dead || this.want !== id) return;
         if (this.obj) { this.pivot.remove(this.obj.group); this.obj.dispose(); }
@@ -51,7 +50,7 @@ export class Stage {
   face(s: Side) { const base = Math.round(this.yaw / (2 * Math.PI)) * 2 * Math.PI; this.goal = { yaw: s === "front" ? base : base + (this.yaw - base >= 0 ? Math.PI : -Math.PI), pitch: 0.04 }; this.vel = 0; }
   reset() { this.zoom = 1; this.face(this.side); this.touch(); }
   private touch() { this.dirty = true; }
-  private size() { const { clientWidth: w, clientHeight: h } = this.el; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; const k = Math.min(2, devicePixelRatio); this.c2.width = w * k; this.c2.height = h * k; this.touch(); }
+  private size() { const { clientWidth: w, clientHeight: h } = this.el; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.touch(); }
 
   private overlay = (c: CanvasRenderingContext2D) => {
     const l = this.design.layers.find((x) => x.id === this.selected), g = garmentById(this.design.garment);
@@ -61,7 +60,8 @@ export class Stage {
     c.save(); c.translate(l.x, l.y); c.rotate((l.rot * Math.PI) / 180);
     c.strokeStyle = "#fff"; c.lineWidth = 3.4; c.strokeRect(-W / 2, -H / 2, W, H); c.setLineDash([11, 7]); c.strokeStyle = "#e8431f"; c.lineWidth = 2.6; c.strokeRect(-W / 2, -H / 2, W, H); c.restore();
   };
-  private flatView() { const { width: w, height: h } = this.c2, k = (Math.min(w, h) / 1000) * 1.06 * this.zoom; return { k, x: w / 2 - 500 * k, y: h / 2 - 500 * k }; }
+  /** Altura visível, em unidades do modelo. A barra do topo flutua sobre o palco: a peça ocupa só o espaço abaixo dela. */
+  private view(f: { w: number; h: number }) { const H = this.el.clientHeight || 1, bar = Math.min(64, H * 0.16), need = Math.max(f.h * (H / (H - bar)), f.w / this.cam.aspect) * 1.12; return { need, drop: (need * bar) / 2 / H }; }
   private tick = (now: number) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.tick);
@@ -69,31 +69,31 @@ export class Stage {
       const e = 0.16; this.yaw += (this.goal.yaw - this.yaw) * e; this.pitch += (this.goal.pitch - this.pitch) * e;
       if (Math.abs(this.goal.yaw - this.yaw) < 0.002) { this.yaw = this.goal.yaw; this.goal = null; } this.dirty = true;
     } else if (Math.abs(this.vel) > 0.0008 && !this.ptr.size) { this.yaw += this.vel; this.vel *= 0.93; this.dirty = true; }
-    if (!this.dirty || !this.design || (!this.flat && this.obj?.garment !== this.design.garment)) return;
+    if (!this.dirty || !this.design || this.obj?.garment !== this.design.garment) return;
     this.dirty = false; void now;
     const key = [this.selected, this.guide.x, this.guide.y].join();
+    const { obj } = this, v = this.view(obj.fit);
+    obj.paint(this.design, { side: this.side, key, draw: this.overlay });
+    this.pivot.position.y = -v.drop;
     if (this.flat) {
-      const g = garmentById(this.design.garment), c = this.ctx2, v = this.flatView(), clip = this.side === "front" ? g.front : g.back;
-      paintSide(this.tex2, g, this.design, this.side, this.overlay, true);
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.setTransform(v.k, 0, 0, v.k, v.x, v.y);
-      c.save(); const p = new Path2D(); for (const d of clip.add) p.addPath(new Path2D(d)); c.shadowColor = "rgba(20,25,40,.28)"; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = this.design.color; c.fill(p); c.restore();
-      c.save(); c.clip(p); c.drawImage(this.tex2.canvas, 0, 0, 1000, 1000); for (const d of clip.cut ?? []) { c.fillStyle = "rgba(0,0,0,.42)"; c.fill(new Path2D(d)); } c.restore();
-      return;
+      // vista plana: o mesmo modelo, de frente e sem perspetiva
+      this.pivot.rotation.set(0, this.side === "front" ? 0 : Math.PI, 0);
+      const h = v.need / 2 / this.zoom, w = h * this.cam.aspect;
+      Object.assign(this.plan, { left: -w, right: w, top: h, bottom: -h }); this.plan.position.z = 10; this.plan.updateProjectionMatrix();
+      this.r.render(this.scene, this.plan); return;
     }
-    if (!this.obj) return;
-    this.obj.paint(this.design, { side: this.side, key, draw: this.overlay });
     this.pivot.rotation.set(this.pitch, this.yaw, 0, "XYZ");
-    // a barra do topo flutua sobre o palco: a peça ocupa só o espaço abaixo dela
-    const f = this.obj.fit, H = this.el.clientHeight || 1, bar = Math.min(64, H * 0.16), need = Math.max(f.h * (H / (H - bar)), f.w / this.cam.aspect) * 1.12;
-    this.pivot.position.y = (-need * bar) / 2 / H;
-    this.cam.position.z = need / (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.zoom + f.d; this.cam.updateProjectionMatrix(); this.lights.position.set(0, 0, 0);
+    this.cam.position.z = v.need / (2 * Math.tan((this.cam.fov * Math.PI) / 360)) / this.zoom + obj.fit.d; this.cam.updateProjectionMatrix();
     this.r.render(this.scene, this.cam);
   };
 
   private pick(cx: number, cy: number): Hit | null {
     const b = this.el.getBoundingClientRect(), x = cx - b.left, y = cy - b.top;
-    if (this.flat) { const v = this.flatView(), k = this.c2.width / b.width; return { side: this.side, x: (x * k - v.x) / v.k, y: (y * k - v.y) / v.k }; }
     if (!this.obj) return null;
+    if (this.flat) {
+      const v = this.view(this.obj.fit), k = v.need / this.zoom / b.height, { scale, mid } = this.obj.built;
+      return { side: this.side, x: 500 + (x - b.width / 2) * k * scale, y: mid + ((y - b.height / 2) * k - v.drop) * scale + this.obj.group.position.y * scale };
+    }
     this.ray.setFromCamera(new THREE.Vector2((x / b.width) * 2 - 1, 1 - (y / b.height) * 2), this.cam);
     const h = this.ray.intersectObjects([this.obj.meshes.front, this.obj.meshes.back], false)[0];
     return h?.uv ? { side: h.object.name as Side, x: h.uv.x * 1000, y: (1 - h.uv.y) * 1000 } : null;

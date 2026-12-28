@@ -4,8 +4,8 @@ App Android para desenhar roupa em 3D, fotografar as peças, criar uma marca e g
 
 ## O que está onde
 
-- `web/`: a app (React + three.js). As peças 3D, os modelos e as formas são originais, sem ficheiros de terceiros.
-- `models/`: faz as peças 3D. Cada molde de `web/src/garments.ts` é cosido, vestido num manequim e largado à gravidade; o resultado vai para `web/public/models/*.bin`. Se mudares um molde, corre `models/bake.sh <id>` (sem id refaz as 34, cerca de 2 minutos) e depois `npm run thumbs`.
+- `web/`: a app (React + three.js). Os modelos de estampa e as formas são originais.
+- `models/`: prepara as peças 3D. Os originais vêm da biblioteca gratuita do Mint (https://mint.gg/free-3d-models), em CC0 1.0: uso comercial, alteração e redistribuição livres, sem atribuição obrigatória. `catalog.json` diz que modelo corresponde a cada peça; descarrega-o de `https://mint.gg/free-3d-models/download/<src>` para uma pasta e corre `python models/convert.py <pasta> [ids]` (numpy, scipy, pillow, trimesh, embreex). Depois corre `npm run thumbs`.
 - `android/`: a aplicação Android que leva a app dentro do APK e trata de guardar, partilhar e receber ficheiros.
 
 ## Compilar

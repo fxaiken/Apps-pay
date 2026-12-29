@@ -70,7 +70,7 @@ function NowPlaying({ episode, lang }: { episode: EpisodeView; lang: Lang }) {
               <L href={`/episodes/${episode.id}`} className="btn">{episode.items.length ? "SHOP THE DROP" : t("QUERO SER AVISADO", "GET NOTIFIED")}</L>
               {col && <L href={`/collections/${col.id}`} className="btn btn-ghost">EXPLORE THE COLLECTION</L>}
             </div>
-            <p className="sr-only">{t("Data", "Date")}: {episodeDate(episode, lang)}</p>
+            {episodeDate(episode, lang) && <p className="sr-only">{t("Data", "Date")}: {episodeDate(episode, lang)}</p>}
           </div>
         </div>
       </div>

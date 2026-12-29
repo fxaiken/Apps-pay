@@ -13,7 +13,8 @@ export function stateLabel(e: EpisodeView, lang: Lang): string {
   return { soon: t("Brevemente", "Coming soon"), members: t("Aberto a membros", "Open to members"), available: t("Disponível", "Available"), soldout: t("Esgotado", "Sold out") }[e.state];
 }
 
-export const episodeDate = (e: EpisodeView, lang: Lang) => (e.date ? day(e.date, lang) : tx(lang)("Data por anunciar", "Date to be announced"));
+/** Um episódio que já abriu sem data marcada não promete uma: fica vazio. */
+export const episodeDate = (e: EpisodeView, lang: Lang) => (e.date ? day(e.date, lang) : e.state === "soon" ? tx(lang)("Data por anunciar", "Date to be announced") : "");
 
 /** Capa própria; senão a fotografia de um artigo já revelado; senão o cartaz da coleção. */
 export const episodeCover = (e: EpisodeView) => e.cover || e.items[0]?.variants[0]?.images[0]?.src || "";
@@ -28,7 +29,7 @@ export function EpisodeRow({ episode, lang, own }: { episode: EpisodeView; lang:
         <div className="min-w-0">
           <p className="quiet text-sm">{[episode.col?.name, episodeLabel(episode, lang)].filter(Boolean).join(", ")}</p>
           <h3 className={cn(titleFont(own ? episode.col : undefined, "md"), "mt-1 group-hover:underline")}>{pick(lang, episode.title)}</h3>
-          <p className="quiet mt-1 text-sm sm:hidden">{episodeDate(episode, lang)}. {stateLabel(episode, lang)}</p>
+          <p className="quiet mt-1 text-sm sm:hidden">{[episodeDate(episode, lang), stateLabel(episode, lang)].filter(Boolean).join(". ")}</p>
         </div>
         <p className="quiet hidden lg:block">{pick(lang, episode.description)}</p>
         <p className="hidden text-right text-sm sm:block">

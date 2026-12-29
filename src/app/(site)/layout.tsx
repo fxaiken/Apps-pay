@@ -6,6 +6,8 @@ import { archivo, bone } from "@/components/site/fonts";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { SiteProvider } from "@/components/site/state";
+import { instagramProfile } from "@/lib/store/instagram";
+import { paymentsAvailable } from "@/lib/store/paysuite";
 import { getUser } from "@/lib/store/auth";
 import { brand } from "@/lib/store/config";
 import { blackoutOn, siteUrl, requestTime } from "@/lib/store/content";
@@ -42,7 +44,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <div className="intro" aria-hidden="true"><Image src={brand.logo} alt="" width={1000} height={205} unoptimized loading="eager" className="h-auto w-[min(64vw,34rem)] invert" /></div>
         </>
       )}
-      <SiteProvider lang={lang} rates={rates} currencies={settings.currencies} signedIn={Boolean(user)}>
+      <SiteProvider lang={lang} rates={rates} currencies={settings.currencies} signedIn={Boolean(user)} instagram={paymentsAvailable() ? "" : instagramProfile(settings.instagram)}>
         <Header
           collections={store.collections.map(({ id, name, cover, art, accent, accent2, bg, video }) => ({ id, name, cover, art, accent, accent2, bg, video }))}
           languages={settings.languages}

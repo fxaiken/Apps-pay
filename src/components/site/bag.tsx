@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PromoError, QuoteLine } from "@/lib/store/quote";
+import { InstagramBuy } from "./instagram";
 import { useSite } from "./state";
 import { Img, L, Stepper } from "./bits";
 import { useQuote } from "./use-quote";
@@ -82,7 +83,7 @@ function Line({ line }: { line: QuoteLine }) {
 }
 
 export function BagDrawer() {
-  const { t, lang, price, bag, setBag, bagOpen, setBagOpen } = useSite();
+  const { t, lang, price, bag, setBag, bagOpen, setBagOpen, instagram } = useSite();
   const dialog = useDialog(bagOpen, () => setBagOpen(false));
   const [promo, setPromo] = useState("");
   const { quote, loading, failed } = useQuote(bag, lang, { promo, active: bagOpen });
@@ -138,10 +139,12 @@ export function BagDrawer() {
                 <dl className="space-y-1 text-sm">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="num">{price(quote.subtotal)}</dd></div>
                   {quote.discount > 0 && <div className="flex justify-between"><dt>{t("Desconto", "Discount")} {quote.promo}</dt><dd className="num">−{price(quote.discount)}</dd></div>}
-                  <div className="flex justify-between"><dt>{t("Portes", "Shipping")}</dt><dd className="quiet">{t("calculados no checkout", "worked out at checkout")}</dd></div>
+                  <div className="flex justify-between"><dt>{t("Portes", "Shipping")}</dt><dd className="quiet">{instagram ? t("combinados no Instagram", "arranged on Instagram") : t("calculados no checkout", "worked out at checkout")}</dd></div>
                   <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd className="num">{price(quote.total)}</dd></div>
                 </dl>
-                {quote.ok ? (
+                {quote.ok && instagram ? (
+                  <div className="mt-4"><InstagramBuy key={JSON.stringify(quote.lines)} ready={() => !loading} label={t("Comprar no Instagram", "Buy on Instagram")} lines={quote.lines} total={quote.total} promo={quote.promo} /></div>
+                ) : quote.ok ? (
                   <L href={`/checkout${quote.promo ? `?promo=${encodeURIComponent(quote.promo)}` : ""}`} onClick={close} className="btn mt-4 w-full">Checkout</L>
                 ) : (
                   <button type="button" disabled className="btn mt-4 w-full">Checkout</button>

@@ -82,6 +82,8 @@ interface Site {
   currencies: Currency[];
   price: (mzn: number) => string;
   signedIn: boolean;
+  /** Perfil onde se fazem as compras enquanto não há pagamento no site; vazio se o houver. */
+  instagram: string;
   bag: CartLine[];
   setBag: (items: CartLine[]) => void;
   addToBag: (line: CartLine) => void;
@@ -106,10 +108,11 @@ interface ProviderProps {
   rates: Rates;
   currencies: Currency[];
   signedIn: boolean;
+  instagram: string;
   children: ReactNode;
 }
 
-export function SiteProvider({ lang, rates, currencies, signedIn, children }: ProviderProps) {
+export function SiteProvider({ lang, rates, currencies, signedIn, instagram, children }: ProviderProps) {
   const bag = bagStore.use();
   const favs = favStore.use();
   const wanted = currencyStore.use();
@@ -149,8 +152,8 @@ export function SiteProvider({ lang, rates, currencies, signedIn, children }: Pr
 
   const value = useMemo<Site>(() => ({
     lang, t: tx(lang), currency, setCurrency: currencyStore.write, currencies: available, price: (mzn) => money(mzn, lang, currency, rates),
-    signedIn, bag, setBag: bagStore.write, addToBag, bagOpen, setBagOpen, favs, toggleFav,
-  }), [lang, currency, available, rates, signedIn, bag, addToBag, bagOpen, setBagOpen, favs, toggleFav]);
+    signedIn, instagram, bag, setBag: bagStore.write, addToBag, bagOpen, setBagOpen, favs, toggleFav,
+  }), [lang, currency, available, rates, signedIn, instagram, bag, addToBag, bagOpen, setBagOpen, favs, toggleFav]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

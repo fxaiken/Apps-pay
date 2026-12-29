@@ -7,6 +7,7 @@ import type { Address, CartLine, Zone } from "@/lib/store/types";
 import { PromoField, promoText } from "./bag";
 import { Img, L, useMounted } from "./bits";
 import { Field } from "./form";
+import { InstagramBuy } from "./instagram";
 import { cartId, track, useSite } from "./state";
 import { useQuote } from "./use-quote";
 
@@ -24,7 +25,7 @@ function failText(code: string, t: (pt: string, en: string) => string): string {
     PRICE_CHANGED: t("O preço ou os portes mudaram. Confirma o novo total e tenta de novo.", "The price or shipping changed. Check the new total and try again."),
     SKU_NOT_FOUND: t("Um dos artigos já não está na loja.", "One of the items is no longer in the shop."),
     TOO_MANY: t("Demasiadas tentativas. Espera uns minutos.", "Too many attempts. Wait a few minutes."),
-    PAYMENT_FAILED: t("Não foi possível continuar. Tenta de novo com os mesmos dados.", "Something went wrong. Try again with the same details."),
+    PAYMENT_FAILED: t("Não foi possível abrir o PaySuite. Tenta de novo com os mesmos dados.", "Couldn’t open PaySuite. Try again with the same details."),
   };
   return texts[code as Failure] ?? texts.PAYMENT_FAILED;
 }
@@ -34,14 +35,14 @@ interface CheckoutProps {
   restore: string;
   initialPromo: string;
   zones: Zone[];
-  payments: "paysuite" | "instagram" | null;
+  payments: boolean;
   reminders: boolean;
   email: string;
   addresses: Address[];
 }
 
 export function Checkout({ direct, restore, initialPromo, zones, payments, reminders, email: knownEmail, addresses }: CheckoutProps) {
-  const { t, lang, price, currency, bag, setBag } = useSite();
+  const { t, lang, price, currency, bag, setBag, instagram } = useSite();
   const mounted = useMounted();
   const countries = [...new Set(zones.map((z) => z.country))];
   const first = addresses[0];
@@ -135,7 +136,7 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
           <dl className="mt-3 space-y-1.5">
             <div className="flex justify-between"><dt>Subtotal</dt><dd className="num">{price(quote.subtotal)}</dd></div>
             {quote.discount > 0 && <div className="flex justify-between"><dt>{t("Desconto", "Discount")} {quote.promo}</dt><dd className="num">−{price(quote.discount)}</dd></div>}
-            <div className="flex justify-between"><dt>{t("Portes", "Shipping")}</dt><dd className={quote.shipping === null ? "quiet" : "num"}>{quote.shipping === null ? t("escolhe o destino", "choose a destination") : quote.shipping === 0 ? t("grátis", "free") : price(quote.shipping)}</dd></div>
+            <div className="flex justify-between"><dt>{t("Portes", "Shipping")}</dt><dd className={quote.shipping === null ? "quiet" : "num"}>{quote.shipping === null ? (instagram ? t("combinados no Instagram", "arranged on Instagram") : t("escolhe o destino", "choose a destination")) : quote.shipping === 0 ? t("grátis", "free") : price(quote.shipping)}</dd></div>
             <div className="line flex items-baseline justify-between border-t pt-3"><dt className="font-semibold">Total</dt><dd className="wide num text-2xl">{price(quote.total)}</dd></div>
             {currency !== "MZN" && <p className="quiet text-sm">{t(`A cobrança é feita em meticais: ${money(quote.total, lang)}. O valor em ${currency} é indicativo.`, `You’ll be charged in meticais: ${money(quote.total, lang)}. The ${currency} amount is indicative.`)}</p>}
           </dl>
@@ -144,6 +145,19 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
       )}
     </div>
   );
+
+  // Sem pagamento no site não há formulário: o pedido segue direto para o Instagram.
+  if (instagram) {
+    return (
+      <div className="max-w-xl">
+        {summary}
+        <div className="mt-6">
+          {quote?.ok ? <InstagramBuy key={JSON.stringify(quote.lines)} ready={() => !loading} label={t("Comprar no Instagram", "Buy on Instagram")} lines={quote.lines} total={quote.total} promo={quote.promo} />
+            : <button type="button" disabled className="btn w-full">{t("Comprar no Instagram", "Buy on Instagram")}</button>}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-20">
@@ -195,9 +209,9 @@ export function Checkout({ direct, restore, initialPromo, zones, payments, remin
 
         <section aria-labelledby="c3">
           <h2 id="c3" className="wide wide-md mb-3">{t("Pagamento", "Payment")}</h2>
-          <p className="lead">{payments === "instagram" ? t("Combinas o pagamento connosco no Instagram. Registamos a encomenda e guardamos as peças durante 24 horas.", "You’ll arrange payment with us on Instagram. We’ll register your order and hold the pieces for 24 hours.") : payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O carrinho fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
+          <p className="lead">{payments ? t("Pagas na página segura do PaySuite, com cartão ou carteira móvel.", "You’ll pay on PaySuite’s secure page, by card or mobile wallet.") : t("O pagamento está temporariamente indisponível. O carrinho fica guardado.", "Payment is temporarily unavailable. Your bag is saved.")}</p>
           <button type="submit" disabled={busy || !payments || !quote?.ok || loading} data-busy={busy} className="btn mt-6 w-full">
-            {payments === "instagram" ? (busy ? t("A registar", "Registering") : t("Encomendar pelo Instagram", "Order through Instagram")) : busy ? t("A abrir o PaySuite", "Opening PaySuite") : quote?.shipping != null ? `${t("Pagar", "Pay")} ${money(quote.total, lang)}` : t("Pagar", "Pay")}
+            {busy ? t("A abrir o PaySuite", "Opening PaySuite") : quote?.shipping != null ? `${t("Pagar", "Pay")} ${money(quote.total, lang)}` : t("Pagar", "Pay")}
           </button>
           <p role="alert" className="mt-3 min-h-6 font-semibold">{error}</p>
         </section>

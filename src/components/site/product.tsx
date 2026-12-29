@@ -8,6 +8,7 @@ import type { Shot, View } from "@/lib/store/types";
 import { cn } from "@/lib/utils";
 import { useDialog } from "./bag";
 import { FavButton, Film, Img, Notify, Price, Share, Stepper } from "./bits";
+import { InstagramBuy } from "./instagram";
 import { useSite } from "./state";
 
 const viewName = (view: View, t: (pt: string, en: string) => string) => ({ front: t("Frente", "Front"), back: t("Costas", "Back"), detail: t("Detalhe", "Detail"), lifestyle: t("Vestido", "Worn") })[view];
@@ -90,7 +91,7 @@ interface ProductStageProps {
 }
 
 export function ProductStage({ product, initial, opens, children }: ProductStageProps) {
-  const { t, lang, addToBag } = useSite();
+  const { t, lang, addToBag, instagram } = useSite();
   const router = useRouter();
   const [sku, setSku] = useState(initial);
   const [size, setSize] = useState("");
@@ -197,7 +198,11 @@ export function ProductStage({ product, initial, opens, children }: ProductStage
                     {qty > 1 && product.price !== null && <p className="pb-2.5">Total: <strong className="num"><Price mzn={product.price * qty} /></strong></p>}
                   </div>
                   <button type="button" onClick={add} className="btn">{added ? t("NO CARRINHO. JUNTAR MAIS", "IN YOUR BAG. ADD MORE") : "ADD TO BAG"}</button>
-                  <button type="button" onClick={buy} className="btn btn-ghost">BUY NOW</button>
+                  {instagram ? (
+                    <InstagramBuy key={`${variant.sku}${size}${qty}`} label="BUY NOW" ready={ready} className="btn-ghost" lines={[{ name: product.name, color: pick(lang, variant.name), size, qty }]} total={(product.price ?? 0) * qty} />
+                  ) : (
+                    <button type="button" onClick={buy} className="btn btn-ghost">BUY NOW</button>
+                  )}
                 </div>
               ) : product.status === "archived" ? (
                 <p className="lead">{t("Esta peça está no arquivo. Já não se vende.", "This piece is in the archive. It’s no longer for sale.")}</p>
